@@ -1,0 +1,90 @@
+import { StrictMode, useEffect, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
+import "./styles.css";
+import { SessionProvider, homeFor, useSession } from "./lib/session";
+import { ToastProvider, Loading } from "./ui";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import AdminTenants from "./pages/admin/Tenants";
+import AdminCreate from "./pages/admin/CreateTenant";
+import TrLayout from "./pages/tr/Layout";
+import TrDashboard from "./pages/tr/Dashboard";
+import TrSettings from "./pages/tr/Settings";
+import TrSubscription from "./pages/tr/Subscription";
+import ClientHome from "./pages/client/Home";
+import ClientAddresses from "./pages/client/Addresses";
+import ClientParcels from "./pages/client/Parcels";
+import ClientProfile from "./pages/client/Profile";
+
+/** Applique le style choisi (classique / billet) à toute la page. */
+function useStyle(style: string | undefined) {
+  useEffect(() => {
+    document.documentElement.dataset.style = style || "classique";
+  }, [style]);
+}
+
+function Home() {
+  const { me, loading } = useSession();
+  if (loading) return <div className="center-screen"><Loading /></div>;
+  return <Navigate to={homeFor(me)} replace />;
+}
+
+function Guard({ need, children }: { need: "auth" | "superadmin" | "client"; children: ReactNode }) {
+  const { me, loading, error, reload } = useSession();
+  useStyle(need === "client" ? me?.profile.ui_style : undefined);
+  if (loading) return <div className="center-screen"><Loading /></div>;
+  if (error) return <div className="center-screen"><div className="stack" style={{ alignItems: "center" }}><span>{error}</span><button className="btn" onClick={reload}>Réessayer</button></div></div>;
+  if (!me) return <Navigate to="/connexion" replace />;
+  if (need === "superadmin" && me.profile.platform_role !== "superadmin") return <Navigate to={homeFor(me)} replace />;
+  return <>{children}</>;
+}
+
+function TenantGuard({ children }: { children: ReactNode }) {
+  const { me } = useSession();
+  const { tid } = useParams();
+  const m = me?.memberships.find((x) => x.tenant_id === tid);
+  useStyle(m?.tenant.ui_style);
+  if (!m && me?.profile.platform_role !== "superadmin") return <Navigate to={homeFor(me)} replace />;
+  return <>{children}</>;
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/connexion" element={<Login />} />
+      <Route path="/inscription" element={<Signup />} />
+      <Route path="/rejoindre/:slug" element={<Signup />} />
+
+      <Route path="/admin" element={<Guard need="superadmin"><AdminTenants /></Guard>} />
+      <Route path="/admin/nouveau" element={<Guard need="superadmin"><AdminCreate /></Guard>} />
+
+      <Route path="/t/:tid" element={<Guard need="auth"><TenantGuard><TrLayout /></TenantGuard></Guard>}>
+        <Route index element={<TrDashboard />} />
+        <Route path="parametres" element={<TrSettings />} />
+        <Route path="abonnement" element={<TrSubscription />} />
+        <Route path="*" element={<div className="card"><h2>Bientôt disponible</h2><p className="muted" style={{ margin: 0 }}>Cette partie (colis, envois, remise, réclamations) est la prochaine étape de construction.</p></div>} />
+      </Route>
+
+      <Route path="/c" element={<Guard need="client"><ClientHome /></Guard>} />
+      <Route path="/c/adresses" element={<Guard need="client"><ClientAddresses /></Guard>} />
+      <Route path="/c/colis" element={<Guard need="client"><ClientParcels /></Guard>} />
+      <Route path="/c/profil" element={<Guard need="client"><ClientProfile /></Guard>} />
+
+      <Route path="*" element={<Home />} />
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <SessionProvider>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </SessionProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);

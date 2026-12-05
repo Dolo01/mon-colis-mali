@@ -1,15 +1,17 @@
 import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
+    react(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "logo.webp", "logo-light.webp", "logo-full.webp", "icons/apple-touch-icon.png"],
       manifest: {
         name: "Mon Colis Mali",
         short_name: "Colis Mali",
-        description: "Commandez en Chine et en Afrique de l'Ouest, suivez vos colis jusqu'au Mali.",
+        description: "Vos colis suivis jusqu'au Mali, chez votre transitaire.",
         lang: "fr",
         start_url: "/",
         scope: "/",

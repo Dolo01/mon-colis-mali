@@ -1,0 +1,30 @@
+export type UiStyle = "classique" | "billet";
+export type Mode = "express" | "fret" | "bateau";
+export type Plan = "essentiel" | "pro" | "entreprise";
+export type Period = "mois" | "an";
+
+export interface Profile {
+  id: string; full_name: string; phone: string; city: string | null;
+  platform_role: "user" | "superadmin"; ui_style: UiStyle;
+  notify_whatsapp: boolean; notify_sms: boolean;
+}
+export interface Tenant {
+  id: string; name: string; slug: string; logo_url: string | null; whatsapp: string;
+  pickup_address: string; city: string; ui_style: UiStyle; visible: boolean;
+}
+export interface Membership {
+  tenant_id: string; role: "gerant" | "agent"; label: string | null; must_change_password: boolean;
+  tenant: Tenant;
+}
+export interface LineMode { id: string; line_id: string; mode: Mode; delay_label: string; price: number | null; unit: "kg" | "m3"; active: boolean; }
+export interface Line {
+  id: string; tenant_id: string; origin_country: string; origin_city: string; destination_city: string;
+  warehouse_address: string; warehouse_phone: string; active: boolean; position: number;
+  line_modes: LineMode[];
+}
+export interface DirectoryTenant { id: string; name: string; slug: string; logo_url: string | null; city: string; pickup_address: string; lines: string[] | null; }
+export interface TenantOverview {
+  id: string; name: string; city: string; visible: boolean; plan: Plan; period: Period; client_limit: number | null;
+  paid_until: string | null; status: "actif" | "suspendu"; clients: number; lines: string[] | null;
+  manager_name: string | null; manager_phone: string | null;
+}

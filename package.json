@@ -1,17 +1,24 @@
 {
   "name": "mon-colis-mali",
-  "version": "1.0.0",
-  "description": "Mon Colis Mali : commandes, devis, factures et suivi de colis vers le Mali",
+  "version": "2.0.0",
+  "description": "Mon Colis Mali : la plateforme des transitaires vers le Mali",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
-    "jspdf": "^2.5.1"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
     "vite": "^6.4.5",
     "vite-plugin-pwa": "^0.21.2"
   },
