@@ -26,14 +26,23 @@ export function tempPassword(): string {
   return Array.from({ length: 4 }, () => pick(letters)).join("") + Array.from({ length: 4 }, () => pick(digits)).join("");
 }
 
+/** Clés du projet : anciennes (anon / service_role) ou nouvelles (publishable / secret). */
+function projectKey(legacy: string, modern: string): string {
+  const v = Deno.env.get(legacy);
+  if (v) return v;
+  try { return JSON.parse(Deno.env.get(modern) ?? "{}").default ?? ""; } catch { return ""; }
+}
+export const serviceKey = () => projectKey("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEYS");
+export const publicKey = () => projectKey("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS");
+
 export const adminClient = (): SupabaseClient =>
-  createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
 /** Client qui agit avec les droits de la personne qui appelle (son jeton). */
 export const callerClient = (req: Request): SupabaseClient =>
-  createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  createClient(Deno.env.get("SUPABASE_URL")!, publicKey(), {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false, autoRefreshToken: false },
   });

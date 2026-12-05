@@ -46,6 +46,9 @@ export const useSession = () => useContext(Ctx);
 /** Où envoyer la personne après connexion. */
 export function homeFor(me: Me | null): string {
   if (!me) return "/connexion";
+  // Première connexion d'un membre (même super admin) : d'abord choisir son mot de passe.
+  const first = me.memberships.find((m) => m.must_change_password);
+  if (first) return `/t/${first.tenant_id}`;
   if (me.profile.platform_role === "superadmin") return "/admin";
   if (me.memberships.length) return `/t/${me.memberships[0]!.tenant_id}`;
   return "/c";

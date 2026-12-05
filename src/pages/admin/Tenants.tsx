@@ -23,7 +23,7 @@ export default function AdminTenants() {
 
   return (
     <AdminShell>
-      <PageHead title="Transitaires" sub={`${rows.length} transitaire${rows.length > 1 ? "s" : ""} · ${totalClients} clients`}
+      <PageHead title="Transitaires" sub={`${rows.length} transitaire${rows.length > 1 ? "s" : ""} · ${totalClients} client${totalClients > 1 ? "s" : ""}`}
         right={<Link className="btn orange" to="/admin/nouveau">+ Créer un transitaire</Link>} />
 
       <div className="grid2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>

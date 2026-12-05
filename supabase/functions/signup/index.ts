@@ -1,6 +1,6 @@
 // Public sign-up: phone + password, no SMS.
 // The account gets an internal e-mail built from the phone number, created already confirmed.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { adminClient } from "../_shared/util.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -30,9 +30,7 @@ Deno.serve(async (req) => {
   if (!/^\d{11,15}$/.test(phone)) return json({ error: "Numéro WhatsApp invalide (8 chiffres au Mali)." }, 400);
   if (password.length < 6) return json({ error: "Le mot de passe doit faire au moins 6 caractères." }, 400);
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const admin = adminClient();
 
   const { data: existing } = await admin.from("profiles").select("id").eq("phone", phone).maybeSingle();
   if (existing) return json({ error: "Un compte existe déjà avec ce numéro. Connectez-vous." }, 409);

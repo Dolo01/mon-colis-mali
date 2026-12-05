@@ -18,10 +18,10 @@ import ClientParcels from "./pages/client/Parcels";
 import ClientProfile from "./pages/client/Profile";
 
 /** Applique le style choisi (classique / billet) à toute la page. */
-function useStyle(style: string | undefined) {
+function useStyle(style: string | undefined, active = true) {
   useEffect(() => {
-    document.documentElement.dataset.style = style || "classique";
-  }, [style]);
+    if (active) document.documentElement.dataset.style = style || "classique";
+  }, [style, active]);
 }
 
 function Home() {
@@ -32,7 +32,8 @@ function Home() {
 
 function Guard({ need, children }: { need: "auth" | "superadmin" | "client"; children: ReactNode }) {
   const { me, loading, error, reload } = useSession();
-  useStyle(need === "client" ? me?.profile.ui_style : undefined);
+  // L'espace transitaire applique son propre style (voir TenantGuard).
+  useStyle(need === "client" ? me?.profile.ui_style : undefined, need !== "auth");
   if (loading) return <div className="center-screen"><Loading /></div>;
   if (error) return <div className="center-screen"><div className="stack" style={{ alignItems: "center" }}><span>{error}</span><button className="btn" onClick={reload}>Réessayer</button></div></div>;
   if (!me) return <Navigate to="/connexion" replace />;
