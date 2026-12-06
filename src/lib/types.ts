@@ -57,3 +57,11 @@ export type ClaimStatus = "ouverte" | "en_cours" | "resolue";
 export interface Claim { id: string; tenant_id: string; parcel_id: string; client_id: string; kind: ClaimKind; body: string; status: ClaimStatus; reply: string; created_at: string; updated_at: string }
 export type GroupStatus = "demande" | "fait" | "refuse";
 export interface GroupRequest { id: string; tenant_id: string; client_id: string; parcel_ids: string[]; note: string; status: GroupStatus; reply: string; created_at: string; updated_at: string }
+
+/* ---------- super admin ---------- */
+export interface SaActivity {
+  tenant_id: string; name: string; received: number; stock: number; en_route: number; to_hand: number; delivered: number;
+  collected: number; to_collect: number; clients: number; new_clients: number; open_claims: number; pending_groups: number; last_activity: string | null;
+}
+export interface SaMonth { month: string; received: number; delivered: number; collected: number; new_clients: number }
+export interface SubPayment { id: string; tenant_id: string; plan: Plan; period: Period; amount: number; provider: string; provider_ref: string | null; status: "en_attente" | "paye" | "echoue"; created_at: string; paid_at: string | null }

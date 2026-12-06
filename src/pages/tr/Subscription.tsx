@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { tenantClientCount, tenantSubscription } from "../../lib/api";
-import { dateFr, money, PLANS } from "../../lib/format";
+import { subPayments, tenantClientCount, tenantSubscription } from "../../lib/api";
+import { dateFr, dayFr, money, PLANS, SUB_METHOD } from "../../lib/format";
 import type { Period, Plan } from "../../lib/types";
 import { ErrorBox, Loading, useLoad, useToast } from "../../ui";
 import { useTr } from "./Layout";
@@ -12,8 +12,8 @@ export default function TrSubscription() {
   const { m } = useTr();
   const toast = useToast();
   const data = useLoad(async () => {
-    const [sub, clients] = await Promise.all([tenantSubscription(m.tenant_id), tenantClientCount(m.tenant_id)]);
-    return { sub, clients };
+    const [sub, clients, pays] = await Promise.all([tenantSubscription(m.tenant_id), tenantClientCount(m.tenant_id), subPayments(m.tenant_id)]);
+    return { sub, clients, pays };
   }, [m.tenant_id]);
   const sub = data.data?.sub;
   const [period, setPeriod] = useState<Period>("an");
@@ -89,10 +89,13 @@ export default function TrSubscription() {
           <div className="tc-head"><h2>Mes paiements</h2></div>
           <table className="tbl">
             <thead><tr><th>DATE</th><th>FORMULE</th><th>MONTANT</th></tr></thead>
-            <tbody><tr><td colSpan={3} className="muted" style={{ textAlign: "center", padding: "20px 14px" }}>Aucun paiement en ligne pour l'instant.</td></tr></tbody>
+            <tbody>{!data.data?.pays.length ? <tr><td colSpan={3} className="muted" style={{ textAlign: "center", padding: "20px 14px" }}>Aucun paiement enregistré pour l'instant.</td></tr>
+              : data.data.pays.filter((p) => p.status === "paye").map((p) => (
+                <tr key={p.id}><td>{dayFr(p.paid_at ?? p.created_at)}</td><td>{PLANS[p.plan].label} · {p.period === "an" ? "1 an" : "1 mois"}<br /><span className="small muted">{SUB_METHOD[p.provider] ?? p.provider}</span></td><td>{money(Number(p.amount))}</td></tr>
+              ))}</tbody>
           </table>
           <span className="small muted" style={{ padding: "14px 18px" }}>
-            {sub?.paid_until ? `Votre abonnement est payé jusqu'au ${dateFr(sub.paid_until)}. ` : ""}Chaque paiement aura son reçu à télécharger. Le super admin le voit aussi.</span>
+            {sub?.paid_until ? `Votre abonnement est payé jusqu'au ${dateFr(sub.paid_until)}. ` : ""}Un paiement fait à Mon Colis Mali (Orange Money, Wave, espèces…) apparaît ici dès qu'il est enregistré.</span>
         </section>
       </div>
     </div>

@@ -90,3 +90,4 @@ export function downloadCsv(name: string, rows: (string | number | null | undefi
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+export const SUB_METHOD: Record<string, string> = { especes: "Espèces", orange_money: "Orange Money", moov_money: "Moov Money", wave: "Wave", virement: "Virement", autre: "Autre", geniuspay: "GeniusPay" };

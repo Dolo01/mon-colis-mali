@@ -1,7 +1,7 @@
 // Tout ce qui parle au serveur passe par ici.
 import { sb, SUPABASE_URL, SUPABASE_KEY } from "./supabase";
 import { normPhone, phoneEmail } from "./format";
-import type { Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
+import type { SaActivity, SaMonth, SubPayment, Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -300,3 +300,19 @@ export async function myGroups() {
 }
 export const requestGrouping = async (parcels: string[], note: string) =>
   must(await sb.rpc("request_grouping", { p_parcels: parcels, p_note: note })) as string;
+
+/* ---------- super admin : statistiques et paiements ---------- */
+export const saActivity = async (from: string, to: string) =>
+  ((must(await sb.rpc("sa_activity", { p_from: from, p_to: to })) ?? []) as SaActivity[]).map((r) => ({
+    ...r, received: +r.received, stock: +r.stock, en_route: +r.en_route, to_hand: +r.to_hand, delivered: +r.delivered,
+    collected: +r.collected, to_collect: +r.to_collect, clients: +r.clients, new_clients: +r.new_clients, open_claims: +r.open_claims, pending_groups: +r.pending_groups,
+  }));
+export const saMonthly = async (months = 6) =>
+  ((must(await sb.rpc("sa_monthly", { p_months: months })) ?? []) as SaMonth[]).map((r) => ({ ...r, received: +r.received, delivered: +r.delivered, collected: +r.collected, new_clients: +r.new_clients }));
+export const saRecordPayment = async (tenantId: string, plan: Plan, period: Period, amount: number, method: string, ref: string) =>
+  must(await sb.rpc("sa_record_payment", { p_tenant: tenantId, p_plan: plan, p_period: period, p_amount: amount, p_method: method, p_ref: ref })) as string;
+export async function subPayments(tenantId?: string) {
+  let q = sb.from("subscription_payments").select("*").order("created_at", { ascending: false }).limit(200);
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  return (must(await q) ?? []) as SubPayment[];
+}

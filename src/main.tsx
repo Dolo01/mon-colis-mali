@@ -8,6 +8,8 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import AdminTenants from "./pages/admin/Tenants";
 import AdminCreate from "./pages/admin/CreateTenant";
+import AdminStats from "./pages/admin/Stats";
+import AdminSubscriptions from "./pages/admin/Subscriptions";
 import TrLayout from "./pages/tr/Layout";
 import TrDashboard from "./pages/tr/Dashboard";
 import TrSettings from "./pages/tr/Settings";
@@ -67,6 +69,8 @@ function App() {
 
       <Route path="/admin" element={<Guard need="superadmin"><AdminTenants /></Guard>} />
       <Route path="/admin/nouveau" element={<Guard need="superadmin"><AdminCreate /></Guard>} />
+      <Route path="/admin/stats" element={<Guard need="superadmin"><AdminStats /></Guard>} />
+      <Route path="/admin/abonnements" element={<Guard need="superadmin"><AdminSubscriptions /></Guard>} />
 
       <Route path="/t/:tid" element={<Guard need="auth"><TenantGuard><TrLayout /></TenantGuard></Guard>}>
         <Route index element={<TrDashboard />} />
