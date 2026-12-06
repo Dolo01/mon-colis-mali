@@ -1,7 +1,7 @@
 // Tout ce qui parle au serveur passe par ici.
 import { sb, SUPABASE_URL, SUPABASE_KEY } from "./supabase";
 import { normPhone, phoneEmail } from "./format";
-import type { DirectoryTenant, Line, Membership, Period, Plan, Profile, Tenant, TenantOverview, UiStyle } from "./types";
+import type { ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -151,4 +151,102 @@ export async function saUpdateTenant(t: TenantOverview) {
     p_tenant: t.id, p_visible: t.visible, p_status: t.status, p_plan: t.plan, p_period: t.period,
     p_client_limit: t.client_limit, p_paid_until: t.paid_until,
   }));
+}
+
+/* ---------- étape 2 : colis ---------- */
+const PARCEL_COLS = "*";
+export async function tenantParcels(tenantId: string, opts: { status?: ParcelStatus[]; since?: string; limit?: number; shipment?: string } = {}) {
+  let q = sb.from("parcels").select(PARCEL_COLS).eq("tenant_id", tenantId).order("received_at", { ascending: false }).limit(opts.limit ?? 500);
+  if (opts.status) q = q.in("status", opts.status);
+  if (opts.since) q = q.gte("received_at", opts.since);
+  if (opts.shipment) q = q.eq("shipment_id", opts.shipment);
+  return (must(await q) ?? []) as Parcel[];
+}
+export async function tenantShipments(tenantId: string) {
+  return (must(await sb.from("shipments").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(100)) ?? []) as Shipment[];
+}
+/** Recherche d'un client du transitaire par téléphone ou nom, et des déclarations par n° de suivi. */
+export async function findClients(tenantId: string, q: string): Promise<ClientHit[]> {
+  const s = q.trim();
+  if (!s) return [];
+  const digits = s.replace(/\D/g, "");
+  const out = new Map<string, ClientHit>();
+  const rows = must(await sb.from("client_tenants").select("client:profiles(id,full_name,phone)").eq("tenant_id", tenantId).limit(1000)) ?? [];
+  for (const r of rows as any[]) {
+    const c = r.client; if (!c) continue;
+    const byPhone = digits.length >= 4 && c.phone.includes(digits.length === 8 ? "223" + digits : digits);
+    const byName = digits.length < 4 && c.full_name.toLowerCase().includes(s.toLowerCase());
+    if (byPhone || byName) out.set(c.id, { id: c.id, full_name: c.full_name, phone: c.phone });
+  }
+  const decl = must(await sb.from("declarations").select("*").eq("tenant_id", tenantId).is("parcel_id", null).ilike("tracking_no", `%${s.replace(/[%_]/g, "")}%`).limit(10)) ?? [];
+  for (const d of decl as Declaration[]) {
+    const p = must(await sb.from("profiles").select("id,full_name,phone").eq("id", d.client_id).maybeSingle()) as any;
+    if (p) out.set(p.id, { id: p.id, full_name: p.full_name, phone: p.phone, decl: d });
+  }
+  // déclaration en attente pour les clients trouvés
+  for (const h of out.values()) {
+    if (h.decl) continue;
+    const d = must(await sb.from("declarations").select("*").eq("tenant_id", tenantId).eq("client_id", h.id).is("parcel_id", null).order("created_at", { ascending: false }).limit(1)) as Declaration[];
+    h.decl = d?.[0] ?? null;
+  }
+  return [...out.values()].slice(0, 8);
+}
+export interface NewParcel {
+  tenant_id: string; line_id: string; mode: Mode; client_id: string | null; client_phone: string; client_name: string;
+  declaration_id: string | null; description: string; weight_kg: number | null; cartons: number; dims: string; volume_m3: number | null; amount_due: number | null;
+}
+export async function createParcel(p: NewParcel, photo: Blob | null, notify: boolean) {
+  const row = must(await sb.from("parcels").insert({ ...p, number: 0 }).select().single()) as Parcel;
+  if (photo) {
+    const path = `${p.tenant_id}/${row.id}.jpg`;
+    const up = await sb.storage.from("colis").upload(path, photo, { contentType: "image/jpeg", upsert: true });
+    if (!up.error) { must(await sb.from("parcels").update({ photo_path: path }).eq("id", row.id)); row.photo_path = path; }
+  }
+  if (p.declaration_id) await sb.from("declarations").update({ parcel_id: row.id }).eq("id", p.declaration_id);
+  if (notify && (row.client_phone || row.client_id)) {
+    await sb.from("parcel_notices").insert({ parcel_id: row.id, tenant_id: p.tenant_id, kind: "enregistre", body: `Votre colis n°${row.number} a été enregistré à l'entrepôt.` });
+  }
+  return row;
+}
+export async function photoUrl(path: string) {
+  const { data } = await sb.storage.from("colis").createSignedUrl(path, 3600);
+  return data?.signedUrl ?? null;
+}
+export const createShipment = async (tenantId: string, lineId: string, mode: Mode, departed: string, parcels: string[]) =>
+  must(await sb.rpc("create_shipment", { p_tenant: tenantId, p_line: lineId, p_mode: mode, p_departed: departed, p_parcels: parcels })) as string;
+export interface Arrived { parcel_id: string; number: number; client_name: string; client_phone: string; weight_kg: number | null; amount_due: number | null; pickup_code: string }
+export const arriveShipment = async (shipmentId: string, parcels: string[] | null) =>
+  (must(await sb.rpc("arrive_shipment", { p_shipment: shipmentId, p_parcels: parcels })) ?? []) as Arrived[];
+export async function deliverParcel(id: string, code: string, method: PayMethod) {
+  const { error } = await sb.rpc("deliver_parcel", { p_parcel: id, p_code: code, p_method: method });
+  if (error) throw new Error(error.message);
+}
+export async function findForHandover(tenantId: string, q: string) {
+  const s = q.trim(); const digits = s.replace(/\D/g, "");
+  let query = sb.from("parcels").select("*").eq("tenant_id", tenantId).in("status", ["arrive", "en_route", "entrepot"]).order("number", { ascending: false }).limit(20);
+  if (digits.length >= 5) query = query.like("client_phone", `%${digits}%`);
+  else if (digits.length > 0) query = query.eq("number", Number(digits));
+  else query = query.ilike("client_name", `%${s.replace(/[%_]/g, "")}%`);
+  return (must(await query) ?? []) as Parcel[];
+}
+
+/* ---------- étape 2 : côté client ---------- */
+export async function myParcels() {
+  return (must(await sb.from("parcels").select("*, tenant:tenants(name,pickup_address,city), line:lines(origin_country,origin_city,destination_city), shipment:shipments(code,departed_on,arrived_at)").order("received_at", { ascending: false }).limit(200)) ?? []) as ClientParcel[];
+}
+export interface ClientParcel extends Parcel {
+  tenant: { name: string; pickup_address: string; city: string } | null;
+  line: { origin_country: string; origin_city: string; destination_city: string } | null;
+  shipment: { code: string; departed_on: string; arrived_at: string | null } | null;
+}
+export async function myParcel(id: string) {
+  const p = must(await sb.from("parcels").select("*, tenant:tenants(name,pickup_address,city), line:lines(origin_country,origin_city,destination_city), shipment:shipments(code,departed_on,arrived_at)").eq("id", id).maybeSingle()) as ClientParcel | null;
+  const notices = (must(await sb.from("parcel_notices").select("*").eq("parcel_id", id).order("created_at")) ?? []) as Notice[];
+  return { p, notices };
+}
+export async function myDeclarations() {
+  return (must(await sb.from("declarations").select("*").is("parcel_id", null).order("created_at", { ascending: false })) ?? []) as Declaration[];
+}
+export async function declareParcel(d: { tenant_id: string; client_id: string; line_id: string; mode: Mode; tracking_no: string; description: string }) {
+  must(await sb.from("declarations").insert(d));
 }

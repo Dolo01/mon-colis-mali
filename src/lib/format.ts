@@ -45,3 +45,34 @@ export const todayFr = () => {
   const s = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+
+export const STATUS_LABEL = { entrepot: "À l'entrepôt", en_route: "En route", arrive: "Arrivé", remis: "Remis" } as const;
+export const STATUS_PILL = { entrepot: "amber", en_route: "blue", arrive: "green", remis: "" } as const;
+export const PAY_LABEL = { especes: "Espèces", orange_money: "Orange Money", moov_money: "Moov Money", wave: "Wave", autre: "Autre" } as const;
+
+/** « 2,4 kg » */
+export const kg = (n: number | null | undefined) => (n == null ? "—" : `${String(Number(n)).replace(".", ",")} kg`);
+/** Lit « 2,4 » ou « 2.4 » -> 2.4 */
+export const num = (s: string) => { const v = Number(String(s).replace(",", ".").replace(/\s/g, "")); return Number.isFinite(v) && s.trim() !== "" ? v : null; };
+/** « 40 × 30 × 15 » (cm) x cartons -> m³ */
+export function volumeM3(dims: string, cartons = 1) {
+  const n = (dims.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(",", ".")));
+  if (n.length < 3) return null;
+  return Math.round(((n[0]! * n[1]! * n[2]!) / 1_000_000) * cartons * 1000) / 1000;
+}
+/** Prix à payer au retrait : prix au kg × poids, ou prix au m³ × volume (bateau). */
+export function priceFor(price: number | null | undefined, unit: "kg" | "m3", weight: number | null, volume: number | null) {
+  if (price == null) return null;
+  const q = unit === "m3" ? volume : weight;
+  return q == null ? null : Math.round(price * q);
+}
+export const timeFr = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ") : "");
+export const shortName = (n: string) => { const [a, b] = n.trim().split(/\s+/); return b ? `${a} ${b[0]!.toUpperCase()}.` : a ?? ""; };
+/** Lien WhatsApp avec message prérempli. */
+export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+
+/** Code à 3 lettres affiché sur les billets (codes d'aéroport connus, sinon 3 premières lettres). */
+const IATA: Record<string, string> = { guangzhou: "CAN", canton: "CAN", shenzhen: "SZX", shanghai: "PVG", yiwu: "YIW", pekin: "PEK", beijing: "PEK", dubai: "DXB", "dubaï": "DXB", paris: "CDG", istanbul: "IST", bamako: "BKO", abidjan: "ABJ", dakar: "DSS", casablanca: "CMN", bruxelles: "BRU", "new york": "JFK" };
+export const iata = (city: string | null | undefined) => { const c = (city ?? "").trim().toLowerCase(); return IATA[c] ?? (c.normalize("NFD").replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "—"); };
+/** Date courte sans l'année : « 28 nov. ». */
+export const dayFr = (d: string | null | undefined) => (d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");

@@ -12,11 +12,16 @@ import TrLayout from "./pages/tr/Layout";
 import TrDashboard from "./pages/tr/Dashboard";
 import TrSettings from "./pages/tr/Settings";
 import TrSubscription from "./pages/tr/Subscription";
+import TrReception from "./pages/tr/Reception";
+import TrShipments from "./pages/tr/Shipments";
+import TrHandover from "./pages/tr/Handover";
 import ClientHome from "./pages/client/Home";
 import ClientAddresses from "./pages/client/Addresses";
 import ClientSoon from "./pages/client/Soon";
 import ClientParcels from "./pages/client/Parcels";
 import ClientProfile from "./pages/client/Profile";
+import ClientTrack from "./pages/client/Track";
+import ClientDeclare from "./pages/client/Declare";
 
 /** Applique le style choisi (classique / billet) à toute la page. */
 function useStyle(style: string | undefined, active = true) {
@@ -66,14 +71,18 @@ function App() {
         <Route index element={<TrDashboard />} />
         <Route path="parametres" element={<TrSettings />} />
         <Route path="abonnement" element={<TrSubscription />} />
-        <Route path="*" element={<div className="card"><h2>Bientôt disponible</h2><p className="muted" style={{ margin: 0 }}>Cette partie (colis, envois, remise, réclamations) est la prochaine étape de construction.</p></div>} />
+        <Route path="colis" element={<TrReception />} />
+        <Route path="envois" element={<TrShipments />} />
+        <Route path="remise" element={<TrHandover />} />
+        <Route path="*" element={<div className="card"><h2>Bientôt disponible</h2><p className="muted" style={{ margin: 0 }}>Les réclamations arrivent à la prochaine étape.</p></div>} />
       </Route>
 
       <Route path="/c" element={<Guard need="client"><ClientParcels /></Guard>} />
       <Route path="/c/transitaires" element={<Guard need="client"><ClientHome /></Guard>} />
       <Route path="/c/adresses" element={<Guard need="client"><ClientAddresses /></Guard>} />
       <Route path="/c/colis" element={<Navigate to="/c" replace />} />
-      <Route path="/c/declarer" element={<Guard need="client"><ClientSoon title="Déclarer un colis" text="Vous pourrez annoncer un colis avec son numéro de suivi pour qu'il soit retrouvé plus vite. C'est facultatif." /></Guard>} />
+      <Route path="/c/colis/:id" element={<Guard need="client"><ClientTrack /></Guard>} />
+      <Route path="/c/declarer" element={<Guard need="client"><ClientDeclare /></Guard>} />
       <Route path="/c/prix" element={<Guard need="client"><ClientSoon title="Calculer un prix" text="Le calculateur de prix par ligne et par mode arrive à la prochaine étape." /></Guard>} />
       <Route path="/c/profil" element={<Guard need="client"><ClientProfile /></Guard>} />
 

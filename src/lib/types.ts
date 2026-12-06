@@ -28,3 +28,24 @@ export interface TenantOverview {
   paid_until: string | null; status: "actif" | "suspendu"; clients: number; lines: string[] | null;
   manager_name: string | null; manager_phone: string | null;
 }
+
+export type ParcelStatus = "entrepot" | "en_route" | "arrive" | "remis";
+export type PayMethod = "especes" | "orange_money" | "moov_money" | "wave" | "autre";
+export interface Parcel {
+  id: string; tenant_id: string; number: number; line_id: string; mode: Mode;
+  client_id: string | null; client_phone: string; client_name: string; declaration_id: string | null;
+  description: string; weight_kg: number | null; cartons: number; dims: string; volume_m3: number | null;
+  amount_due: number | null; photo_path: string | null; shipment_id: string | null; status: ParcelStatus;
+  pickup_code: string | null; received_at: string; arrived_at: string | null; delivered_at: string | null;
+  delivered_by: string | null; paid_method: PayMethod | null; created_by: string | null;
+}
+export interface Shipment {
+  id: string; tenant_id: string; line_id: string; mode: Mode; code: string; status: "en_route" | "arrive";
+  departed_on: string; arrived_at: string | null; created_at: string;
+}
+export interface Declaration {
+  id: string; tenant_id: string; client_id: string; line_id: string; mode: Mode; tracking_no: string;
+  description: string; parcel_id: string | null; created_at: string;
+}
+export interface Notice { id: number; parcel_id: string; kind: "enregistre" | "arrive" | "code" | "remis"; body: string; created_at: string }
+export interface ClientHit { id: string; full_name: string; phone: string; decl?: Declaration | null }
