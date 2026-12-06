@@ -5,6 +5,7 @@ import { showPhone } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import type { Profile, UiStyle } from "../../lib/types";
 import { CHead, ClientShell, ErrorBox, useAction, useToast } from "../../ui";
+import { ChangePasswordForm } from "../../ui-extra";
 
 /** Mon profil (maquette « client-profil »). */
 export default function ClientProfile() {
@@ -52,6 +53,10 @@ export default function ClientProfile() {
           <b className="ctitle">Messages</b>
           <label className="row between" style={{ fontSize: 15 }}>Recevoir par WhatsApp <input className="cbox" type="checkbox" checked={p.notify_whatsapp} disabled={act.busy} onChange={(e) => save({ notify_whatsapp: e.target.checked })} /></label>
           <label className="row between" style={{ fontSize: 15 }}>Recevoir par SMS si pas de WhatsApp <input className="cbox" type="checkbox" checked={p.notify_sms} disabled={act.busy} onChange={(e) => save({ notify_sms: e.target.checked })} /></label>
+        </section>
+        <section className="card ccard">
+          <b className="ctitle">Mot de passe</b>
+          <ChangePasswordForm onDone={() => toast("Mot de passe changé")} />
         </section>
         <button type="button" className="btn ghost block cfoot" style={{ color: "var(--red)" }} onClick={async () => { await signOut(); go("/connexion"); }}>Se déconnecter</button>
       </div>

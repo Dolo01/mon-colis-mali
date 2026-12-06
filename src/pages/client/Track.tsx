@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { CHead, ClientShell, ErrorBox, Loading, Modal, useAction, useLoad, useToast } from "../../ui";
 import type { ClaimKind } from "../../lib/types";
 import { ParcelPhoto, StatusPill } from "../../ui-parcel";
+import { ReceiptModal } from "../../ui-extra";
 
 const d10 = dayFr;
 
@@ -16,6 +17,7 @@ export default function ClientTrack() {
   const billet = me!.profile.ui_style === "billet";
   const data = useLoad(async () => ({ ...(await myParcel(id!)), claims: await myClaims(id!) }), [id]);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [recOpen, setRecOpen] = useState(false);
   const p = data.data?.p;
   const notices = data.data?.notices ?? [];
   const back = { to: "/c", label: billet ? "MES BILLETS" : "Mes colis" };
@@ -67,7 +69,9 @@ export default function ClientTrack() {
             <div className="stops">{steps.map((x) => <span key={x.short} className={x.done ? "on" : ""}><i /><b>{x.short}</b><small>{x.d}</small></span>)}</div>
           </div>
           {lastMsg && <div className="smsbox"><span>MESSAGE REÇU</span>{lastMsg.body}</div>}
-          <Claims />
+          {p.status === "remis" && <button type="button" className="btn ghost block" onClick={() => setRecOpen(true)}>Voir mon reçu de retrait</button>}
+        {recOpen && <ReceiptModal parcelId={p.id} onClose={() => setRecOpen(false)} />}
+        <Claims />
         </div>
       </ClientShell>
     );
@@ -96,6 +100,8 @@ export default function ClientTrack() {
           {steps.map((x) => <div key={x.short} className={x.done ? "on" : ""}><i /><div><b>{x.t}</b>{x.s && <span>{x.s}</span>}</div></div>)}
         </div>
         {lastMsg && <div className="smsbox"><span>MESSAGE REÇU</span>{lastMsg.body}</div>}
+        {p.status === "remis" && <button type="button" className="btn ghost block" onClick={() => setRecOpen(true)}>Voir mon reçu de retrait</button>}
+        {recOpen && <ReceiptModal parcelId={p.id} onClose={() => setRecOpen(false)} />}
         <Claims />
       </div>
     </ClientShell>

@@ -5,6 +5,7 @@ import type { Parcel, PayMethod } from "../../lib/types";
 import { ErrorBox, Loading, Modal, useAction, useLoad, useToast } from "../../ui";
 import { parseQr, ParcelPhoto, StatusPill } from "../../ui-parcel";
 import { useTr } from "./Layout";
+import { ReceiptModal } from "../../ui-extra";
 
 const METHODS: PayMethod[] = ["especes", "orange_money", "moov_money", "wave", "autre"];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -17,6 +18,7 @@ export default function TrHandover() {
   const [hits, setHits] = useState<Parcel[] | null>(null);
   const [cur, setCur] = useState<Parcel | null>(null);
   const [scan, setScan] = useState(false);
+  const [rec, setRec] = useState<string | null>(null);
   const search = useAction();
   const done = useLoad(() => tenantParcels(m.tenant_id, { status: ["remis"], limit: 200 }), [m.tenant_id]);
   const todayList = (done.data ?? []).filter((p) => p.delivered_at?.slice(0, 10) === today())
@@ -59,7 +61,7 @@ export default function TrHandover() {
 
           {cur && <ParcelCard key={cur.id} p={cur} route={lineOf(cur.line_id) ? lineLabel(lineOf(cur.line_id)!.origin_country) : ""}
             onBack={hits && hits.length > 1 ? () => setCur(null) : undefined}
-            onDone={() => { toast(`Colis n°${cur.number} remis`); setCur(null); setHits(null); setQ(""); done.reload(); }} />}
+            onDone={() => { const id = cur.id; toast(`Colis n°${cur.number} remis`); setCur(null); setHits(null); setQ(""); done.reload(); setRec(id); }} />}
 
           {!hits && !cur && <div className="card"><span className="muted">Scannez l'étiquette du colis ou tapez le téléphone du client, le numéro du colis ou son nom. Le client donne ensuite son code de retrait à 4 chiffres.</span></div>}
         </div>
@@ -70,12 +72,14 @@ export default function TrHandover() {
             todayList.map((p) => (
               <div key={p.id} className="row between" style={{ fontSize: 14 }}>
                 <span>N° {p.number} · {p.client_name ? shortName(p.client_name) : showPhone(p.client_phone)}</span>
-                <span className="mono small muted">{timeFr(p.delivered_at)}</span>
+                <span className="row" style={{ gap: 8 }}><span className="mono small muted">{timeFr(p.delivered_at)}</span>
+                  <button type="button" className="btn sm ghost" onClick={() => setRec(p.id)}>Reçu</button></span>
               </div>
             ))}
           <span className="small muted" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>Chaque remise garde l'heure, l'agent et le code utilisé : utile en cas de litige.</span>
         </div>
       </div>
+      {rec && <ReceiptModal parcelId={rec} onClose={() => setRec(null)} />}
       {scan && <Scanner onClose={() => setScan(false)} onRead={(t) => { setScan(false); const n = parseQr(t); const v = n != null ? String(n) : t; setQ(v); run(v); }} />}
     </>
   );

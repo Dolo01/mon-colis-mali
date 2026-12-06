@@ -4,6 +4,7 @@ import { saUpdateTenant, tenantOverview } from "../../lib/api";
 import { dateFr, money, PLANS, showPhone } from "../../lib/format";
 import type { Plan, TenantOverview } from "../../lib/types";
 import { ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
+import { ResetPasswordButton } from "../../ui-extra";
 import AdminShell from "./Shell";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -107,6 +108,9 @@ function EditTenant({ t: initial, onClose, onSaved }: { t: TenantOverview; onClo
       <div className="row wrap"><button type="button" className="btn sm ghost" onClick={() => extend(1)}>+ 1 mois</button><button type="button" className="btn sm ghost" onClick={() => extend(12)}>+ 1 an</button></div>
       <label className="check"><input type="checkbox" checked={t.visible} onChange={(e) => setT({ ...t, visible: e.target.checked })} /> Visible dans la liste à l'inscription des clients</label>
       <label className="check"><input type="checkbox" checked={t.status === "suspendu"} onChange={(e) => setT({ ...t, status: e.target.checked ? "suspendu" : "actif" })} /> Suspendre ce transitaire</label>
+      {t.manager_phone && <div className="row between wrap" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+        <span className="small">Gérant : <b>{t.manager_name}</b> · {showPhone(t.manager_phone)}</span>
+        <ResetPasswordButton phone={t.manager_phone} name={t.manager_name ?? ""} /></div>}
       <ErrorBox error={act.error} />
       <button type="button" className="btn" disabled={act.busy} onClick={() => act.run(async () => { await saUpdateTenant(t); toast("Transitaire mis à jour"); onSaved(); })}>
         {act.busy ? "Enregistrement…" : "Enregistrer"}</button>

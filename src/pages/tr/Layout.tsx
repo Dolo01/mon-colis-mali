@@ -28,6 +28,8 @@ export default function TrLayout() {
     { to: `${base}/colis`, label: "Enregistrer un colis", short: "ENREGISTRER" },
     { to: `${base}/envois`, label: "Envois et arrivées", short: "ENVOIS" },
     { to: `${base}/remise`, label: "Remise des colis", short: "REMISE" },
+    { to: `${base}/caisse`, label: "Caisse du jour", short: "CAISSE" },
+    { to: `${base}/clients`, label: "Mes clients", short: "CLIENTS" },
     { to: `${base}/reclamations`, label: "Réclamations et demandes", short: "RÉCLAMATIONS" },
     ...(isManager ? [{ to: `${base}/parametres`, label: "Paramètres", short: "PARAMÈTRES" }, { to: `${base}/abonnement`, label: "Mon abonnement", short: "ABONNEMENT" }] : []),
     ...(me!.profile.platform_role === "superadmin" ? [{ to: "/admin", label: "← Super admin", short: "SUPER ADMIN" }] : []),

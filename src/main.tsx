@@ -19,6 +19,9 @@ import TrReception from "./pages/tr/Reception";
 import TrShipments from "./pages/tr/Shipments";
 import TrHandover from "./pages/tr/Handover";
 import TrClaims from "./pages/tr/Claims";
+import TrClients from "./pages/tr/Clients";
+import TrCash from "./pages/tr/Cash";
+import { NewPasswordScreen } from "./ui-extra";
 import ClientHome from "./pages/client/Home";
 import ClientAddresses from "./pages/client/Addresses";
 import ClientParcels from "./pages/client/Parcels";
@@ -48,6 +51,8 @@ function Guard({ need, children }: { need: "auth" | "superadmin" | "client"; chi
   if (error) return <div className="center-screen"><div className="stack" style={{ alignItems: "center" }}><span>{error}</span><button className="btn" onClick={reload}>Réessayer</button></div></div>;
   if (!me) return <Navigate to="/connexion" replace />;
   if (need === "superadmin" && me.profile.platform_role !== "superadmin") return <Navigate to={homeFor(me)} replace />;
+  // Mot de passe réinitialisé : on choisit le sien avant d'entrer (les membres passent par l'écran Bienvenue).
+  if (need === "client" && me.profile.must_change_password) return <NewPasswordScreen />;
   return <>{children}</>;
 }
 
@@ -82,6 +87,8 @@ function App() {
         <Route path="envois" element={<TrShipments />} />
         <Route path="remise" element={<TrHandover />} />
         <Route path="reclamations" element={<TrClaims />} />
+        <Route path="clients" element={<TrClients />} />
+        <Route path="caisse" element={<TrCash />} />
         <Route path="*" element={<div className="card"><h2>Page introuvable</h2><p className="muted" style={{ margin: 0 }}>Cette page n'existe pas.</p></div>} />
       </Route>
 

@@ -6,7 +6,7 @@ export type Period = "mois" | "an";
 export interface Profile {
   id: string; full_name: string; phone: string; city: string | null;
   platform_role: "user" | "superadmin"; ui_style: UiStyle;
-  notify_whatsapp: boolean; notify_sms: boolean;
+  notify_whatsapp: boolean; notify_sms: boolean; must_change_password?: boolean;
 }
 export interface Tenant {
   id: string; name: string; slug: string; logo_url: string | null; whatsapp: string;
@@ -67,3 +67,7 @@ export interface SaMonth { month: string; received: number; delivered: number; c
 export interface SubPayment { id: string; tenant_id: string; plan: Plan; period: Period; amount: number; provider: string; provider_ref: string | null; status: "en_attente" | "paye" | "echoue"; created_at: string; paid_at: string | null; payer_phone?: string | null; proof_path?: string | null; note?: string; reviewed_at?: string | null }
 export interface PaySettings { pay_orange: string; pay_moov: string; pay_wave: string; pay_name: string; pay_note: string }
 export interface AppNotice { id: string; audience: "superadmin" | "tenant"; tenant_id: string | null; kind: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string }
+export interface TenantClient { phone: string; name: string; client_id: string | null; joined: string | null; total: number; at_warehouse: number; en_route: number; to_collect: number; due: number; delivered: number; paid: number; last_at: string | null }
+export interface CashRow { parcel_id: string; number: number; client_name: string; client_phone: string; amount: number; method: string; agent: string; delivered_at: string }
+export interface CashClosing { id: string; tenant_id: string; day: string; total: number; cash_expected: number; cash_counted: number; note: string; closed_by: string | null; closed_at: string }
+export interface Receipt { number: number; client_name: string; client_phone: string; description: string; weight_kg: number | null; cartons: number; volume_m3: number | null; mode: Mode; origin: string; amount: number | null; method: string | null; received_at: string; arrived_at: string | null; delivered_at: string; agent: string; tenant: string; address: string; city: string; whatsapp: string; logo_url: string | null }

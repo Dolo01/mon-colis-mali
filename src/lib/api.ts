@@ -1,7 +1,7 @@
 // Tout ce qui parle au serveur passe par ici.
 import { sb, SUPABASE_URL, SUPABASE_KEY } from "./supabase";
 import { normPhone, phoneEmail } from "./format";
-import type { AppNotice, PaySettings, SaActivity, SaMonth, SubPayment, Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
+import type { CashClosing, CashRow, Receipt, TenantClient, AppNotice, PaySettings, SaActivity, SaMonth, SubPayment, Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -39,7 +39,7 @@ export async function loadMe(): Promise<Me | null> {
   if (!session) return null;
   const uid = session.user.id;
   const [profile, memberships, clientOf] = await Promise.all([
-    sb.from("profiles").select("id,full_name,phone,city,platform_role,ui_style,notify_whatsapp,notify_sms").eq("id", uid).single().then(must),
+    sb.from("profiles").select("id,full_name,phone,city,platform_role,ui_style,notify_whatsapp,notify_sms,must_change_password").eq("id", uid).single().then(must),
     sb.from("tenant_members").select("tenant_id,role,label,must_change_password,tenant:tenants(*)").eq("user_id", uid).then(must),
     sb.from("client_tenants").select("tenant_id").eq("client_id", uid).then(must),
   ]);
@@ -344,3 +344,23 @@ export async function notices(audience: "superadmin" | "tenant", tenantId?: stri
 export async function markNoticesRead(ids: string[]) {
   if (ids.length) must(await sb.from("app_notices").update({ read_at: new Date().toISOString() }).in("id", ids));
 }
+
+/* ---------- étape 4 : mot de passe oublié, clients, caisse, reçu ---------- */
+export const resetPassword = (phone: string, tenantId?: string) =>
+  callFn<{ ok: true; phone: string; full_name: string; temp_password: string }>("reset-password", { phone, tenant_id: tenantId });
+export async function passwordChanged() { must(await sb.rpc("password_changed")); }
+export const tenantClients = async (tenantId: string) =>
+  ((must(await sb.rpc("tenant_clients", { p_tenant: tenantId })) ?? []) as TenantClient[]).map((r) => ({
+    ...r, total: +r.total, at_warehouse: +r.at_warehouse, en_route: +r.en_route, to_collect: +r.to_collect, due: +r.due, delivered: +r.delivered, paid: +r.paid }));
+export async function clientParcels(tenantId: string, phone: string, clientId: string | null) {
+  const or = clientId ? `client_phone.eq.${phone},client_id.eq.${clientId}` : `client_phone.eq.${phone}`;
+  return (must(await sb.from("parcels").select("*").eq("tenant_id", tenantId).or(or).order("received_at", { ascending: false }).limit(200)) ?? []) as Parcel[];
+}
+export const cashDay = async (tenantId: string, day: string) =>
+  ((must(await sb.rpc("cash_day", { p_tenant: tenantId, p_day: day })) ?? []) as CashRow[]).map((r) => ({ ...r, amount: +r.amount }));
+export const cashClosing = async (tenantId: string, day: string) =>
+  must(await sb.from("cash_closings").select("*").eq("tenant_id", tenantId).eq("day", day).maybeSingle()) as CashClosing | null;
+export const closeCash = async (tenantId: string, day: string, counted: number, note: string) =>
+  must(await sb.rpc("close_cash", { p_tenant: tenantId, p_day: day, p_counted: counted, p_note: note })) as string;
+export async function reopenCash(id: string) { must(await sb.from("cash_closings").delete().eq("id", id)); }
+export const parcelReceipt = async (parcelId: string) => must(await sb.rpc("parcel_receipt", { p_parcel: parcelId })) as Receipt;
