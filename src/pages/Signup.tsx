@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { joinTenant, listTenants, signUp } from "../lib/api";
 import { homeFor, useSession } from "../lib/session";
+import { AuthShell } from "../auth-shell";
 import { Avatar, ErrorBox, Loading, useAction, useLoad } from "../ui";
 
 export default function Signup() {
@@ -39,13 +40,9 @@ export default function Signup() {
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return (
-    <div className="cshell">
-      <header className="chead">
-        <span className="logo-txt">Mon Colis <span>Mali</span></span>
-        <h1>Créer mon compte</h1>
-        <p>Une minute, et vous suivez tous vos colis.</p>
-      </header>
-      <form className="cbody signup" onSubmit={submit}>
+    <AuthShell tab="signup">
+      <div><h1>Créer mon compte</h1><p className="muted" style={{ margin: "6px 0 0" }}>Gratuit. Une minute, et vous suivez tous vos colis.</p></div>
+      <form className="stack signup" style={{ gap: 14 }} onSubmit={submit}>
         <label className="field">Nom complet<input required minLength={2} autoComplete="name" value={form.full_name} onChange={set("full_name")} placeholder="Awa Coulibaly" /></label>
         <label className="field">Numéro WhatsApp (votre identifiant)<input required type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="76 11 22 33" /></label>
         <label className="field">Mot de passe<input required type="password" minLength={6} autoComplete="new-password" value={form.password} onChange={set("password")} placeholder="6 caractères minimum" /></label>
@@ -69,6 +66,6 @@ export default function Signup() {
         <button className="btn orange block lg" disabled={act.busy}>{act.busy ? "Création…" : "Créer mon compte"}</button>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>Déjà un compte ? <Link to="/connexion">Se connecter</Link></p>
       </form>
-    </div>
+    </AuthShell>
   );
 }

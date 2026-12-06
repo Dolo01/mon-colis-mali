@@ -490,3 +490,30 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .nrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 7px; flex: none; }
 .nrow.read .dot { background: transparent; }
 .btn.red { background: var(--red); color: #fff; }
+
+/* Connexion / création de compte : « Bamako la nuit » (Tour de l'Afrique) */
+.ab { position: relative; min-height: 100dvh; display: grid; grid-template-columns: 1fr minmax(420px, 480px); background: var(--navy); }
+.ab-scene { position: fixed; inset: 0; overflow: hidden; }
+.ab-scene svg { width: 100%; height: 100%; display: block; filter: blur(2.5px); transform: scale(1.03); }
+.ab-mob { display: none; }
+.ab-left { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 40px; color: #fff; }
+.ab-left .logo-txt { font-size: 22px; }
+.ab-left h2 { font-family: var(--f-display); font-size: clamp(32px, 3.4vw, 46px); line-height: 1.05; font-weight: 800; max-width: 540px; color: #fff; }
+.ab-left h2 em { font-style: normal; color: var(--orange); }
+.ab-left p { opacity: .85; max-width: 440px; margin: 12px 0 0; font-size: 16px; }
+.ab-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.ab-chips span { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); padding: 6px 12px; border-radius: 20px; font-size: 13px; }
+.ab-right { position: relative; z-index: 1; background: #fff; height: 100dvh; overflow-y: auto; display: flex; }
+.ab-inner { width: 100%; max-width: 420px; margin: auto; padding: 40px 36px; display: flex; flex-direction: column; gap: 18px; }
+.ab-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+.ab-tabs a { text-align: center; padding: 10px 8px; border-radius: 9px; font-weight: 700; color: var(--muted); text-decoration: none; font-size: 14px; }
+.ab-tabs a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,21,49,.14); }
+@media (max-width: 860px) {
+  .ab { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .ab-pc { display: none; } .ab-mob { display: block; position: absolute; height: 46dvh; bottom: auto; }
+  .ab-left { height: 40dvh; min-height: 260px; padding: calc(env(safe-area-inset-top, 0px) + 20px) 16px 20px; }
+  .ab-left h2 { font-size: 28px; }
+  .ab-left p, .ab-chips { display: none; }
+  .ab-right { height: auto; overflow: visible; border-radius: 24px 24px 0 0; margin-top: -6px; box-shadow: 0 -10px 30px rgba(7,15,46,.25); }
+  .ab-inner { padding: 22px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); margin: 0 auto; }
+}
