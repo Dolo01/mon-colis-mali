@@ -362,3 +362,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .dboard table { font-size: 13px; }
 }
 .priceinput { flex: none; }
+
+/* iPhone (encoche / Dynamic Island) : l'appli s'affiche sous la barre d'état (viewport-fit=cover),
+   donc on réserve la hauteur de cette zone pour que le bouton ☰ et les en-têtes restent touchables. */
+.mtop { padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-left: calc(14px + env(safe-area-inset-left, 0px)); }
+.shell .side, .tshell .thead { padding-top: calc(20px + env(safe-area-inset-top, 0px)); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 901px) { .shell .side { padding-top: 24px; } .tshell .thead { padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: 14px; } }
+.chead { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
+.welcome { padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
+.auth { padding-top: calc(24px + env(safe-area-inset-top, 0px)); }
+.center-screen { padding-top: env(safe-area-inset-top, 0px); }
+.modal-back { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
