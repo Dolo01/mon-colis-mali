@@ -84,8 +84,8 @@ export default function TrReception() {
       <div className="phead row between wrap" style={{ alignItems: "flex-end" }}>
         <div><span className="small muted">Réception à l'entrepôt</span><h1 style={{ marginTop: 4 }}>Enregistrer un colis</h1></div>
         {active.length > 0 && (
-          <label className="row" style={{ fontSize: 14, fontWeight: 700 }}>Entrepôt
-            <select className="input" style={{ width: "auto", fontWeight: 600 }} value={line?.id} onChange={(e) => { setLineId(e.target.value); setF({ ...f, mode: "" }); }}>
+          <label className="row wrap" style={{ fontSize: 14, fontWeight: 700, maxWidth: "100%", minWidth: 0 }}>Entrepôt
+            <select className="input" style={{ width: "auto", minWidth: 0, maxWidth: "100%", flex: "0 1 auto", fontWeight: 600 }} value={line?.id} onChange={(e) => { setLineId(e.target.value); setF({ ...f, mode: "" }); }}>
               {active.map((l) => <option key={l.id} value={l.id}>{l.origin_city} · {lineLabel(l.origin_country)}</option>)}
             </select></label>
         )}

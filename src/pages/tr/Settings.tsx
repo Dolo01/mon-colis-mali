@@ -59,7 +59,7 @@ export default function TrSettings() {
               {(team.data ?? []).map((p) => (
                 <div key={p.user_id} className="row between wrap" style={{ fontSize: 14, gap: 6 }}>
                   <span>{p.profile?.full_name} · {p.role === "gerant" ? "Gérant" : p.label || "Agent"}</span>
-                  <span className="row" style={{ gap: 8 }}><span className="muted">{showPhone(p.profile?.phone)}</span>
+                  <span className="row wrap" style={{ gap: 8 }}><span className="muted">{showPhone(p.profile?.phone)}</span>
                     {p.role === "agent" && p.profile?.phone && <ResetPasswordButton phone={p.profile.phone} name={p.profile.full_name} tenantId={m.tenant_id} />}</span>
                 </div>
               ))}
