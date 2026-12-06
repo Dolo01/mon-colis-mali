@@ -1,8 +1,10 @@
+import { useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
-import { myParcel } from "../../lib/api";
-import { dayFr, iata, kg, lineLabel, MODE_LABEL, money, shortName } from "../../lib/format";
+import { createClaim, myClaims, myParcel } from "../../lib/api";
+import { CLAIM_KIND, CLAIM_PILL, CLAIM_STATUS, dayFr, iata, kg, lineLabel, MODE_LABEL, money, shortName } from "../../lib/format";
 import { useSession } from "../../lib/session";
-import { CHead, ClientShell, ErrorBox, Loading, useLoad } from "../../ui";
+import { CHead, ClientShell, ErrorBox, Loading, Modal, useAction, useLoad, useToast } from "../../ui";
+import type { ClaimKind } from "../../lib/types";
 import { ParcelPhoto, StatusPill } from "../../ui-parcel";
 
 const d10 = dayFr;
@@ -12,7 +14,8 @@ export default function ClientTrack() {
   const { id } = useParams();
   const { me } = useSession();
   const billet = me!.profile.ui_style === "billet";
-  const data = useLoad(() => myParcel(id!), [id]);
+  const data = useLoad(async () => ({ ...(await myParcel(id!)), claims: await myClaims(id!) }), [id]);
+  const [claimOpen, setClaimOpen] = useState(false);
   const p = data.data?.p;
   const notices = data.data?.notices ?? [];
   const back = { to: "/c", label: billet ? "MES BILLETS" : "Mes colis" };
@@ -64,6 +67,7 @@ export default function ClientTrack() {
             <div className="stops">{steps.map((x) => <span key={x.short} className={x.done ? "on" : ""}><i /><b>{x.short}</b><small>{x.d}</small></span>)}</div>
           </div>
           {lastMsg && <div className="smsbox"><span>MESSAGE REÇU</span>{lastMsg.body}</div>}
+          <Claims />
         </div>
       </ClientShell>
     );
@@ -92,7 +96,53 @@ export default function ClientTrack() {
           {steps.map((x) => <div key={x.short} className={x.done ? "on" : ""}><i /><div><b>{x.t}</b>{x.s && <span>{x.s}</span>}</div></div>)}
         </div>
         {lastMsg && <div className="smsbox"><span>MESSAGE REÇU</span>{lastMsg.body}</div>}
+        <Claims />
       </div>
     </ClientShell>
+  );
+
+  function Claims() {
+    const claims = data.data?.claims ?? [];
+    return (
+      <>
+        {claims.map((c) => (
+          <div key={c.id} className="card" style={{ gap: 6 }}>
+            <div className="row between"><b style={{ fontSize: 14 }}>{CLAIM_KIND[c.kind]}</b><span className={"pill " + CLAIM_PILL[c.status]}>{CLAIM_STATUS[c.status]}</span></div>
+            <span className="small muted">Le {dayFr(c.created_at)} : {c.body}</span>
+            {c.reply && <div className="smsbox"><span>RÉPONSE DE {(p!.tenant?.name ?? "VOTRE TRANSITAIRE").toUpperCase()}</span>{c.reply}</div>}
+          </div>
+        ))}
+        <button type="button" className="btn ghost" style={{ color: "var(--red)" }} onClick={() => setClaimOpen(true)}>Signaler un problème</button>
+        {claimOpen && <ClaimForm parcelId={p!.id} onClose={() => setClaimOpen(false)} onDone={() => { setClaimOpen(false); data.reload(); }} />}
+      </>
+    );
+  }
+}
+
+function ClaimForm({ parcelId, onClose, onDone }: { parcelId: string; onClose: () => void; onDone: () => void }) {
+  const [kind, setKind] = useState<ClaimKind>("abime");
+  const [body, setBody] = useState("");
+  const act = useAction();
+  const toast = useToast();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    act.run(async () => {
+      if (body.trim().length < 3) throw new Error("Expliquez le problème en quelques mots.");
+      await createClaim(parcelId, kind, body.trim());
+      toast("Réclamation envoyée à votre transitaire");
+      onDone();
+    });
+  };
+  return (
+    <Modal title="Signaler un problème" onClose={onClose}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={submit}>
+        <label className="field">Quel problème ?<select value={kind} onChange={(e) => setKind(e.target.value as ClaimKind)}>
+          {Object.entries(CLAIM_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="field">Expliquez<textarea rows={4} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Ex. : le carton est arrivé ouvert, il manque une paire de chaussures." /></label>
+        <span className="small muted">Votre transitaire reçoit la réclamation et vous répond ici.</span>
+        <ErrorBox error={act.error} />
+        <button className="btn orange lg" disabled={act.busy}>{act.busy ? "Envoi…" : "Envoyer la réclamation"}</button>
+      </form>
+    </Modal>
   );
 }

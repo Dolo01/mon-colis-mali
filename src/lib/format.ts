@@ -76,3 +76,17 @@ const IATA: Record<string, string> = { guangzhou: "CAN", canton: "CAN", shenzhen
 export const iata = (city: string | null | undefined) => { const c = (city ?? "").trim().toLowerCase(); return IATA[c] ?? (c.normalize("NFD").replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "—"); };
 /** Date courte sans l'année : « 28 nov. ». */
 export const dayFr = (d: string | null | undefined) => (d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+
+export const CLAIM_KIND: Record<string, string> = { abime: "Colis abîmé", manquant: "Colis ou article manquant", retard: "Retard", montant: "Montant à payer", autre: "Autre problème" };
+export const CLAIM_STATUS: Record<string, string> = { ouverte: "Ouverte", en_cours: "En cours", resolue: "Résolue" };
+export const CLAIM_PILL: Record<string, string> = { ouverte: "red", en_cours: "amber", resolue: "green" };
+export const GROUP_STATUS: Record<string, string> = { demande: "Demandé", fait: "Regroupé", refuse: "Refusé" };
+export const GROUP_PILL: Record<string, string> = { demande: "amber", fait: "green", refuse: "red" };
+
+/** Fichier tableur (CSV « ; ») qu'Excel ouvre directement, accents compris. */
+export function downloadCsv(name: string, rows: (string | number | null | undefined)[][]) {
+  const cell = (v: string | number | null | undefined) => { const s = v == null ? "" : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const blob = new Blob(["﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}

@@ -15,13 +15,14 @@ import TrSubscription from "./pages/tr/Subscription";
 import TrReception from "./pages/tr/Reception";
 import TrShipments from "./pages/tr/Shipments";
 import TrHandover from "./pages/tr/Handover";
+import TrClaims from "./pages/tr/Claims";
 import ClientHome from "./pages/client/Home";
 import ClientAddresses from "./pages/client/Addresses";
-import ClientSoon from "./pages/client/Soon";
 import ClientParcels from "./pages/client/Parcels";
 import ClientProfile from "./pages/client/Profile";
 import ClientTrack from "./pages/client/Track";
 import ClientDeclare from "./pages/client/Declare";
+import ClientPrice from "./pages/client/Price";
 
 /** Applique le style choisi (classique / billet) à toute la page. */
 function useStyle(style: string | undefined, active = true) {
@@ -74,7 +75,8 @@ function App() {
         <Route path="colis" element={<TrReception />} />
         <Route path="envois" element={<TrShipments />} />
         <Route path="remise" element={<TrHandover />} />
-        <Route path="*" element={<div className="card"><h2>Bientôt disponible</h2><p className="muted" style={{ margin: 0 }}>Les réclamations arrivent à la prochaine étape.</p></div>} />
+        <Route path="reclamations" element={<TrClaims />} />
+        <Route path="*" element={<div className="card"><h2>Page introuvable</h2><p className="muted" style={{ margin: 0 }}>Cette page n'existe pas.</p></div>} />
       </Route>
 
       <Route path="/c" element={<Guard need="client"><ClientParcels /></Guard>} />
@@ -83,7 +85,7 @@ function App() {
       <Route path="/c/colis" element={<Navigate to="/c" replace />} />
       <Route path="/c/colis/:id" element={<Guard need="client"><ClientTrack /></Guard>} />
       <Route path="/c/declarer" element={<Guard need="client"><ClientDeclare /></Guard>} />
-      <Route path="/c/prix" element={<Guard need="client"><ClientSoon title="Calculer un prix" text="Le calculateur de prix par ligne et par mode arrive à la prochaine étape." /></Guard>} />
+      <Route path="/c/prix" element={<Guard need="client"><ClientPrice /></Guard>} />
       <Route path="/c/profil" element={<Guard need="client"><ClientProfile /></Guard>} />
 
       <Route path="*" element={<Home />} />

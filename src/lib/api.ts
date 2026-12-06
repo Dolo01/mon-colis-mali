@@ -1,7 +1,7 @@
 // Tout ce qui parle au serveur passe par ici.
 import { sb, SUPABASE_URL, SUPABASE_KEY } from "./supabase";
 import { normPhone, phoneEmail } from "./format";
-import type { ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
+import type { Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -257,3 +257,46 @@ export async function myDeclarations() {
 export async function declareParcel(d: { tenant_id: string; client_id: string; line_id: string; mode: Mode; tracking_no: string; description: string }) {
   must(await sb.from("declarations").insert(d));
 }
+
+/* ---------- étape 3 : annonces, réclamations, regroupements ---------- */
+export async function tenantAnnouncements(tenantId: string) {
+  return (must(await sb.from("announcements").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(20)) ?? []) as Announcement[];
+}
+export async function createAnnouncement(a: { tenant_id: string; line_id: string | null; mode: Mode | null; departs_on: string | null; body: string }) {
+  must(await sb.from("announcements").insert(a));
+}
+export async function deleteAnnouncement(id: string) { must(await sb.from("announcements").delete().eq("id", id)); }
+export type ClientAnnouncement = Announcement & { tenant: { name: string } | null; line: { origin_country: string } | null };
+export async function myAnnouncements() {
+  const since = new Date(Date.now() - 21 * 864e5).toISOString();
+  return (must(await sb.from("announcements").select("*, tenant:tenants(name), line:lines(origin_country)").gte("created_at", since).order("created_at", { ascending: false }).limit(10)) ?? []) as ClientAnnouncement[];
+}
+
+export type TenantClaim = Claim & { parcel: { number: number; client_name: string; client_phone: string; description: string } | null };
+export async function tenantClaims(tenantId: string) {
+  return (must(await sb.from("claims").select("*, parcel:parcels(number,client_name,client_phone,description)").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(200)) ?? []) as TenantClaim[];
+}
+export async function answerClaim(id: string, status: ClaimStatus, reply: string) {
+  must(await sb.from("claims").update({ status, reply }).eq("id", id));
+}
+export async function myClaims(parcelId?: string) {
+  let q = sb.from("claims").select("*").order("created_at", { ascending: false }).limit(50);
+  if (parcelId) q = q.eq("parcel_id", parcelId);
+  return (must(await q) ?? []) as Claim[];
+}
+export async function createClaim(parcelId: string, kind: ClaimKind, body: string) {
+  // le transitaire et le client sont fixés côté serveur à partir du colis
+  must(await sb.from("claims").insert({ parcel_id: parcelId, kind, body }));
+}
+
+export async function tenantGroups(tenantId: string) {
+  return (must(await sb.from("group_requests").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(200)) ?? []) as GroupRequest[];
+}
+export async function answerGroup(id: string, status: GroupStatus, reply: string) {
+  must(await sb.from("group_requests").update({ status, reply }).eq("id", id));
+}
+export async function myGroups() {
+  return (must(await sb.from("group_requests").select("*").order("created_at", { ascending: false }).limit(50)) ?? []) as GroupRequest[];
+}
+export const requestGrouping = async (parcels: string[], note: string) =>
+  must(await sb.rpc("request_grouping", { p_parcels: parcels, p_note: note })) as string;

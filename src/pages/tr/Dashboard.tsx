@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { tenantClientCount, tenantDeclarations, tenantParcels, tenantShipments, tenantSubscription } from "../../lib/api";
+import { tenantClaims, tenantClientCount, tenantDeclarations, tenantGroups, tenantParcels, tenantShipments, tenantSubscription } from "../../lib/api";
 import { dateFr, iata, kg, lineLabel, MODE_LABEL, money, PLANS, showPhone, todayFr } from "../../lib/format";
 import { StatusPill } from "../../ui-parcel";
-import { ErrorBox, Loading, useLoad, useToast } from "../../ui";
+import { ErrorBox, Loading, useLoad } from "../../ui";
 import { useTr } from "./Layout";
+import { AnnounceCard, useExport } from "./Announce";
 
-/** Tableau de bord (maquettes « tr-dashboard » et « b-tr-dashboard »). Les réclamations arrivent à l'étape 3. */
+/** Tableau de bord (maquettes « tr-dashboard » et « b-tr-dashboard »). */
 export default function TrDashboard() {
   const { m, isManager, lines } = useTr();
-  const toast = useToast();
   const [tab, setTab] = useState<string>("all");
   const data = useLoad(async () => {
-    const [clients, sub, open, recent, ships, decls] = await Promise.all([tenantClientCount(m.tenant_id), tenantSubscription(m.tenant_id),
-      tenantParcels(m.tenant_id, { status: ["entrepot", "en_route", "arrive"], limit: 2000 }), tenantParcels(m.tenant_id, { limit: 8 }), tenantShipments(m.tenant_id), tenantDeclarations(m.tenant_id)]);
-    return { clients, sub, open, recent, ships, decls };
+    const [clients, sub, open, recent, ships, decls, claims, groups] = await Promise.all([tenantClientCount(m.tenant_id), tenantSubscription(m.tenant_id),
+      tenantParcels(m.tenant_id, { status: ["entrepot", "en_route", "arrive"], limit: 2000 }), tenantParcels(m.tenant_id, { limit: 8 }), tenantShipments(m.tenant_id), tenantDeclarations(m.tenant_id), tenantClaims(m.tenant_id), tenantGroups(m.tenant_id)]);
+    return { clients, sub, open, recent, ships, decls, claims, groups };
   }, [m.tenant_id]);
 
   const nav = useNavigate();
@@ -34,7 +34,9 @@ export default function TrDashboard() {
   const lineOf = (id: string) => (lines ?? []).find((l) => l.id === id);
   const shipCount = (id: string) => (data.data?.open ?? []).filter((p) => p.shipment_id === id).length;
   const declared = (data.data?.decls ?? []).filter((d) => inTab(d.line_id)).length;
-  const soon = () => toast("Cette fonction arrive à l'étape 3.");
+  const openClaims = (data.data?.claims ?? []).filter((c) => c.status !== "resolue").length;
+  const pendingGroups = (data.data?.groups ?? []).filter((g) => g.status === "demande").length;
+  const exp = useExport();
   const limit = data.data?.sub?.client_limit ?? null;
   const clients = data.data?.clients ?? 0;
   const nearLimit = limit != null && clients >= Math.floor(limit * 0.8);
@@ -92,11 +94,13 @@ export default function TrDashboard() {
               <span className="tlab">AU COMPTOIR</span>
               <Link to="colis" className="btn orange">Enregistrer un colis</Link>
               <Link to="remise" className="btn">Remettre un colis (code)</Link>
-              <div className="row between small" style={{ color: "var(--red)", fontSize: 14 }}><span>Réclamations</span><b>0</b></div>
-              <div className="row between" style={{ fontSize: 14 }}><span>Regroupements</span><b>0</b></div>
+              <button type="button" className="btn ghost" disabled={exp.busy} onClick={exp.run}>{exp.busy ? "Export…" : "Exporter (Excel)"}</button>
+              <Link to="reclamations" className="row between" style={{ color: "var(--red)", fontSize: 14, textDecoration: "none" }}><span>Réclamations</span><b>{openClaims}</b></Link>
+              <Link to="reclamations" className="row between" style={{ fontSize: 14, color: "var(--ink)", textDecoration: "none" }}><span>Regroupements</span><b>{pendingGroups}</b></Link>
               <div className="row between" style={{ fontSize: 14, color: "var(--amber)" }}><span>Colis non identifiés</span><b>{unknown}</b></div>
               <Link to="colis" className="row between" style={{ fontSize: 14, color: "var(--primary)", textDecoration: "none" }}><span>Colis déclarés à recevoir</span><b>{declared}</b></Link>
             </div>
+            <AnnounceCard billet />
           </div>
         </div>
       </>
@@ -108,11 +112,11 @@ export default function TrDashboard() {
       <div className="phead row between wrap" style={{ alignItems: "flex-end" }}>
         <div><span className="small muted">{todayFr()}</span><h1 style={{ marginTop: 4 }}>Tableau de bord</h1></div>
         <div className="row wrap">
-          <button type="button" className="btn ghost" onClick={soon}>Exporter (Excel)</button>
+          <button type="button" className="btn ghost" disabled={exp.busy} onClick={exp.run}>{exp.busy ? "Export…" : "Exporter (Excel)"}</button>
           <Link to="colis" className="btn orange">Enregistrer un colis</Link>
         </div>
       </div>
-      <ErrorBox error={data.error} onRetry={data.reload} />
+      <ErrorBox error={data.error ?? exp.error} onRetry={data.error ? data.reload : undefined} />
       {limitBanner}
 
       {origins.length > 1 && (
@@ -145,15 +149,11 @@ export default function TrDashboard() {
           </div>
         </div>
         <div className="stack" style={{ flex: "1 1 280px", minWidth: 0, gap: 16 }}>
-          <div className="card" style={{ gap: 10, padding: 18 }}>
-            <b style={{ fontSize: 16 }}>Prochains départs</b>
-            <span className="small muted">Aucun départ annoncé.</span>
-            <button type="button" className="btn ghost" onClick={soon}>Annoncer un départ aux clients</button>
-          </div>
+          <AnnounceCard />
           <div className="card" style={{ gap: 10, padding: 18 }}>
             <b style={{ fontSize: 16 }}>À traiter</b>
-            <div className="row between" style={{ fontSize: 14, color: "var(--red)" }}><span>Réclamations ouvertes</span><b>0</b></div>
-            <div className="row between" style={{ fontSize: 14, color: "var(--primary)" }}><span>Demandes de regroupement</span><b>0</b></div>
+            <Link to="reclamations" className="row between" style={{ fontSize: 14, color: "var(--red)", textDecoration: "none" }}><span>Réclamations ouvertes</span><b>{openClaims}</b></Link>
+            <Link to="reclamations" className="row between" style={{ fontSize: 14, color: "var(--primary)", textDecoration: "none" }}><span>Demandes de regroupement</span><b>{pendingGroups}</b></Link>
             <Link to="colis" className="row between" style={{ fontSize: 14, color: "var(--ink)", textDecoration: "none" }}><span>Colis déclarés par les clients, à recevoir</span><b>{declared}</b></Link>
           </div>
         </div>

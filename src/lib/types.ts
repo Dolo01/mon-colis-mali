@@ -49,3 +49,11 @@ export interface Declaration {
 }
 export interface Notice { id: number; parcel_id: string; kind: "enregistre" | "arrive" | "code" | "remis"; body: string; created_at: string }
 export interface ClientHit { id: string; full_name: string; phone: string; decl?: Declaration | null }
+
+/* ---------- étape 3 ---------- */
+export interface Announcement { id: string; tenant_id: string; line_id: string | null; mode: Mode | null; departs_on: string | null; body: string; created_at: string }
+export type ClaimKind = "abime" | "manquant" | "retard" | "montant" | "autre";
+export type ClaimStatus = "ouverte" | "en_cours" | "resolue";
+export interface Claim { id: string; tenant_id: string; parcel_id: string; client_id: string; kind: ClaimKind; body: string; status: ClaimStatus; reply: string; created_at: string; updated_at: string }
+export type GroupStatus = "demande" | "fait" | "refuse";
+export interface GroupRequest { id: string; tenant_id: string; client_id: string; parcel_ids: string[]; note: string; status: GroupStatus; reply: string; created_at: string; updated_at: string }
