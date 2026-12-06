@@ -546,3 +546,4 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .methods b { font-size: 18px; }
 .closed { background: var(--green-soft); color: var(--green); border-radius: 14px; padding: 12px 14px; }
 .nowrap { white-space: nowrap; }
+.lineprice{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px}

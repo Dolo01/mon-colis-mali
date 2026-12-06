@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { saAddLine } from "../../lib/api";
-import { MODE_DEFAULT_DELAY, MODE_LABEL, MODES, num } from "../../lib/format";
-import type { Mode } from "../../lib/types";
+import { EXTRA_LINE, extraLines, MODE_DEFAULT_DELAY, MODE_LABEL, MODES, money, num, PLANS } from "../../lib/format";
+import type { Mode, Plan } from "../../lib/types";
 import { ErrorBox, Modal, useAction } from "../../ui";
 
 const PRESETS: Record<string, { city: string; modes: Mode[] }> = {
@@ -13,7 +13,9 @@ const PRESETS: Record<string, { city: string; modes: Mode[] }> = {
 const ARRIVALS = ["Bamako", "Kayes", "Sikasso", "Ségou", "Mopti"];
 
 /** Super admin : ajouter une ligne (ex. Turquie → Mali) à un transitaire déjà créé. */
-export function AddLine({ tenantId, name, onClose, onDone }: { tenantId: string; name: string; onClose: () => void; onDone: () => void }) {
+export function AddLine({ tenantId, name, plan, lines, onClose, onDone }: { tenantId: string; name: string; plan: Plan; lines: number; onClose: () => void; onDone: () => void }) {
+  const paid = extraLines(plan, lines + 1) > 0;   // cette ligne dépasse la formule ?
+  const [agreed, setAgreed] = useState(false);
   const [country, setCountry] = useState("Turquie");
   const [other, setOther] = useState("");
   const [city, setCity] = useState(PRESETS.Turquie!.city);
@@ -58,8 +60,15 @@ export function AddLine({ tenantId, name, onClose, onDone }: { tenantId: string;
             <span className="priceinput" style={{ flex: "1 1 120px" }}><input disabled={!x.on} type="number" min={0} inputMode="numeric" placeholder="Prix" value={x.price} onChange={(e) => setMode(i, { price: e.target.value })} aria-label={`Tarif ${MODE_LABEL[x.mode]}`} /><span>F / {x.mode === "bateau" ? "m³" : "kg"}</span></span>
           </div>
         ))}
+        <div className="lineprice">
+          <span>{name} a <b>{lines} ligne{lines > 1 ? "s" : ""}</b> · formule {PLANS[plan].label}{PLANS[plan].lines != null ? ` (${PLANS[plan].lines} incluse${PLANS[plan].lines! > 1 ? "s" : ""})` : ""}.</span>
+          {PLANS[plan].lines == null ? <span className="small muted">Formule Entreprise : le prix des lignes est fixé dans le devis.</span>
+            : paid ? <><span><b>Cette ligne est payante : + {money(EXTRA_LINE)} / mois</b> ({money(EXTRA_LINE * 10)} à l'année), ajoutés à son prochain paiement.</span>
+              <label className="check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> Le transitaire est d'accord pour payer cette ligne</label></>
+            : <span className="small muted">Cette ligne est incluse dans sa formule : pas de supplément.</span>}
+        </div>
         <ErrorBox error={act.error} />
-        <button type="button" className="btn orange lg" disabled={act.busy} onClick={save}>{act.busy ? "Ajout…" : "Ajouter la ligne"}</button>
+        <button type="button" className="btn orange lg" disabled={act.busy || (paid && !agreed)} onClick={save}>{act.busy ? "Ajout…" : "Ajouter la ligne"}</button>
       </div>
     </Modal>
   );

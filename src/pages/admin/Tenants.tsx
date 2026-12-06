@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { saUpdateTenant, tenantOverview } from "../../lib/api";
-import { dateFr, money, PLANS, showPhone } from "../../lib/format";
+import { dateFr, money, PLANS, showPhone, subPrice } from "../../lib/format";
 import type { Plan, TenantOverview } from "../../lib/types";
 import { ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
 import { LogoPicker, ResetPasswordButton } from "../../ui-extra";
@@ -18,7 +18,7 @@ export default function AdminTenants() {
   const [edit, setEdit] = useState<TenantOverview | null>(null);
   const rows = data ?? [];
   const totalClients = rows.reduce((s, t) => s + Number(t.clients), 0);
-  const monthly = rows.filter((t) => t.status === "actif").reduce((s, t) => s + (PLANS[t.plan].month ?? 0), 0);
+  const monthly = rows.filter((t) => t.status === "actif").reduce((s, t) => s + (subPrice(t.plan, "mois", t.lines?.length ?? 0) ?? 0), 0);
 
   const lineCount = new Map<string, number>();
   rows.forEach((t) => (t.lines ?? []).forEach((l) => { const o = toMali(l).split(" → ")[0]; lineCount.set(o, (lineCount.get(o) ?? 0) + 1); }));
@@ -114,7 +114,7 @@ function EditTenant({ t: initial, onClose, onSaved }: { t: TenantOverview; onClo
         <button type="button" className="btn sm ghost" onClick={() => setSub("line")}>+ Ajouter une ligne</button>
         <button type="button" className="btn sm ghost" onClick={() => setSub("logo")}>Changer le logo</button>
       </div>
-      {sub === "line" && <AddLine tenantId={t.id} name={t.name} onClose={() => setSub(null)} onDone={() => { setSub(null); toast("Ligne ajoutée"); onSaved(); }} />}
+      {sub === "line" && <AddLine tenantId={t.id} name={t.name} plan={t.plan} lines={t.lines?.length ?? 0} onClose={() => setSub(null)} onDone={() => { setSub(null); toast("Ligne ajoutée"); onSaved(); }} />}
       {sub === "logo" && <LogoPicker tenantId={t.id} name={t.name} current={null} onClose={() => setSub(null)} onDone={() => { setSub(null); toast("Logo enregistré"); }} />}
       {t.manager_phone && <div className="row between wrap" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
         <span className="small">Gérant : <b>{t.manager_name}</b> · {showPhone(t.manager_phone)}</span>

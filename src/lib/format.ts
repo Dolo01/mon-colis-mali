@@ -1,4 +1,4 @@
-import type { Mode, Plan } from "./types";
+import type { Mode, Period, Plan } from "./types";
 
 export const normPhone = (raw: string) => {
   let p = String(raw).replace(/\D/g, "");
@@ -24,10 +24,19 @@ export const MODE_LABEL: Record<Mode, string> = { express: "Avion express", fret
 export const MODE_DEFAULT_DELAY: Record<Mode, string> = { express: "2 à 5 jours", fret: "1 à 2 semaines", bateau: "45 à 65 jours" };
 export const MODES: Mode[] = ["express", "fret", "bateau"];
 
-export const PLANS: Record<Plan, { label: string; month: number | null; limit: number | null }> = {
-  essentiel: { label: "Essentiel", month: 15000, limit: 50 },
-  pro: { label: "Pro", month: 30000, limit: 150 },
-  entreprise: { label: "Entreprise", month: null, limit: null },
+export const PLANS: Record<Plan, { label: string; month: number | null; limit: number | null; lines: number | null }> = {
+  essentiel: { label: "Essentiel", month: 15000, limit: 50, lines: 1 },
+  pro: { label: "Pro", month: 30000, limit: 150, lines: 3 },
+  entreprise: { label: "Entreprise", month: null, limit: null, lines: null },
+};
+/** Prix d'une ligne en plus de celles incluses dans la formule (par mois). */
+export const EXTRA_LINE = 5000;
+/** Lignes au-delà de la formule. */
+export const extraLines = (plan: Plan, lines: number) => (PLANS[plan].lines == null ? 0 : Math.max(0, lines - PLANS[plan].lines!));
+/** Prix de l'abonnement (même calcul que sub_price côté serveur). null = sur devis. */
+export const subPrice = (plan: Plan, period: Period, lines: number) => {
+  const m = PLANS[plan].month; if (m == null) return null;
+  return (m + extraLines(plan, lines) * EXTRA_LINE) * (period === "an" ? 10 : 1);
 };
 
 export const initials = (name: string) =>

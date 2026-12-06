@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { paySettings, submitPayment, subPayments, tenantClientCount, tenantSubscription } from "../../lib/api";
-import { dateFr, dayFr, money, PLANS, showPhone, SUB_METHOD } from "../../lib/format";
+import { paySettings, submitPayment, subPayments, tenantClientCount, tenantLineCount, tenantSubscription } from "../../lib/api";
+import { dateFr, dayFr, EXTRA_LINE, extraLines, money, PLANS, showPhone, SUB_METHOD, subPrice } from "../../lib/format";
 import { shrinkPhoto } from "../../lib/image";
 import type { PaySettings, Period, Plan } from "../../lib/types";
 import { ErrorBox, Loading, Modal, useAction, useLoad, useToast } from "../../ui";
@@ -19,8 +19,8 @@ export default function TrSubscription() {
   const { m } = useTr();
   const toast = useToast();
   const data = useLoad(async () => {
-    const [sub, clients, pays, nums] = await Promise.all([tenantSubscription(m.tenant_id), tenantClientCount(m.tenant_id), subPayments(m.tenant_id), paySettings()]);
-    return { sub, clients, pays, nums };
+    const [sub, clients, pays, nums, lines] = await Promise.all([tenantSubscription(m.tenant_id), tenantClientCount(m.tenant_id), subPayments(m.tenant_id), paySettings(), tenantLineCount(m.tenant_id)]);
+    return { sub, clients, pays, nums, lines };
   }, [m.tenant_id]);
   const sub = data.data?.sub;
   const [period, setPeriod] = useState<Period>("an");
@@ -35,7 +35,9 @@ export default function TrSubscription() {
   const pct = limit ? Math.min(100, Math.round((clients / limit) * 100)) : 0;
   const nextPlan: Plan | null = sub?.plan === "essentiel" ? "pro" : sub?.plan === "pro" ? "entreprise" : null;
   const chosen: Plan = plan ?? nextPlan ?? sub?.plan ?? "essentiel";
-  const price = (p: Plan) => (PLANS[p].month == null ? null : period === "an" ? PLANS[p].month! * 10 : PLANS[p].month!);
+  const lines = data.data?.lines ?? 0;
+  const price = (p: Plan) => subPrice(p, period, lines);
+  const extra = extraLines(chosen, lines);
   const until = new Date(); until.setMonth(until.getMonth() + (period === "an" ? 12 : 1));
   const pays = data.data?.pays ?? [];
   const pending = pays.find((p) => p.status === "en_attente");
@@ -43,7 +45,7 @@ export default function TrSubscription() {
 
   return (
     <div className="stack" style={{ gap: 20, maxWidth: 1060 }}>
-      <div><span className="small muted">{cur ? `Formule actuelle : ${cur.label}${cur.month ? ` · ${money(cur.month)} / mois` : ""}` : "Aucune formule"}</span>
+      <div><span className="small muted">{cur && sub ? `Formule actuelle : ${cur.label}${cur.month ? ` · ${money(subPrice(sub.plan, "mois", lines)!)} / mois` : ""}` : "Aucune formule"}</span>
         <h1 style={{ marginTop: 4 }}>Mon abonnement</h1></div>
       <ErrorBox error={data.error} onRetry={data.reload} />
       {sub?.status === "suspendu" && <div className="err">Votre espace est suspendu. Contactez Mon Colis Mali.</div>}
@@ -76,9 +78,17 @@ export default function TrSubscription() {
                 <input type="radio" name="plan" checked={chosen === p} onChange={() => setPlan(p)} />
                 <span className="stack" style={{ gap: 3 }}><b>{PLANS[p].label}</b>
                   <b className="pprice">{price(p) == null ? "Sur devis" : money(price(p))}</b>
-                  <span className="small muted">{PLANS[p].limit ? `${period === "an" ? "par an" : "par mois"} · ${PLANS[p].limit} clients` : "plusieurs agents"}</span></span>
+                  <span className="small muted">{PLANS[p].limit ? `${period === "an" ? "par an" : "par mois"} · ${PLANS[p].limit} clients` : "plusieurs agents"}</span>
+                  <span className="small muted">{PLANS[p].lines == null ? "lignes sur devis" : `${PLANS[p].lines} ligne${PLANS[p].lines! > 1 ? "s" : ""} incluse${PLANS[p].lines! > 1 ? "s" : ""}`}{extraLines(p, lines) ? ` + ${extraLines(p, lines)} en plus` : ""}</span></span>
               </label>
             ))}
+          </div>
+
+          <div className="lineprice">
+            <span>Vous avez <b>{lines} ligne{lines > 1 ? "s" : ""}</b>{PLANS[chosen].lines != null ? ` · ${PLANS[chosen].lines} incluse${PLANS[chosen].lines! > 1 ? "s" : ""} dans ${PLANS[chosen].label}` : ""}.</span>
+            {PLANS[chosen].month != null && <span className="small muted">{PLANS[chosen].label} {money(PLANS[chosen].month! * (period === "an" ? 10 : 1))}
+              {extra ? ` + ${extra} ligne${extra > 1 ? "s" : ""} en plus × ${money(EXTRA_LINE * (period === "an" ? 10 : 1))} = ${money(price(chosen)!)}` : ""} {period === "an" ? "par an" : "par mois"}</span>}
+            <span className="small muted">Une nouvelle ligne (par ex. Turquie → Mali) est ajoutée par Mon Colis Mali : {money(EXTRA_LINE)} / mois par ligne en plus de votre formule.</span>
           </div>
 
           <div className="stack" style={{ gap: 10, borderTop: "1px solid var(--line)", paddingTop: 16 }}>

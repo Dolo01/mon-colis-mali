@@ -101,6 +101,12 @@ export async function tenantSubscription(tenantId: string) {
     { plan: Plan; period: Period; client_limit: number | null; paid_until: string | null; status: "actif" | "suspendu" } | null;
 }
 
+export async function tenantLineCount(tenantId: string) {
+  const { count, error } = await sb.from("lines").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function tenantClientCount(tenantId: string) {
   const { count, error } = await sb.from("client_tenants").select("client_id", { count: "exact", head: true }).eq("tenant_id", tenantId);
   if (error) throw new Error(error.message);

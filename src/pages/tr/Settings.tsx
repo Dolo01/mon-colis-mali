@@ -89,7 +89,7 @@ export default function TrSettings() {
               })}
             </div>
           ))}
-          <span className="small muted">Une nouvelle ligne ? Demandez-la à Mon Colis Mali : seul le super administrateur peut l'ajouter.</span>
+          <span className="small muted">Une nouvelle ligne ? Demandez-la à Mon Colis Mali : elle est ajoutée par Mon Colis Mali. Chaque ligne en plus de votre formule coûte 5 000 F / mois (voir « Mon abonnement »).</span>
         </section>
       </div>
 

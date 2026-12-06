@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { paySettings, proofUrl, saRecordPayment, saRemind, savePaySettings, saValidatePayment, subPayments, tenantOverview } from "../../lib/api";
-import { dateFr, dayFr, money, num, PLANS, showPhone, SUB_METHOD, waLink } from "../../lib/format";
+import { dateFr, dayFr, extraLines, money, num, PLANS, showPhone, SUB_METHOD, subPrice, waLink } from "../../lib/format";
 import type { PaySettings, Period, Plan, SubPayment, TenantOverview } from "../../lib/types";
 import { ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
 import AdminShell from "./Shell";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysTo = (d: string) => Math.round((new Date(d + "T00:00:00").getTime() - new Date(today() + "T00:00:00").getTime()) / 864e5);
-const priceOf = (plan: Plan, period: Period) => (PLANS[plan].month == null ? null : period === "an" ? PLANS[plan].month! * 10 : PLANS[plan].month!);
+// Lignes : formule + 5 000 F / mois par ligne en plus (même calcul que le serveur).
+const priceOf = (plan: Plan, period: Period, lines = 0) => subPrice(plan, period, lines);
 
 /** Abonnements : qui doit payer, relance WhatsApp, et enregistrement des paiements reçus. */
 export default function AdminSubscriptions() {
@@ -30,7 +31,7 @@ export default function AdminSubscriptions() {
 
   const remind = (t: TenantOverview) => {
     const d = t.paid_until ? daysTo(t.paid_until) : 0;
-    const price = priceOf(t.plan, t.period);
+    const price = priceOf(t.plan, t.period, t.lines?.length ?? 0);
     return waLink(t.manager_phone ?? "", `Bonjour ${t.manager_name?.split(" ")[0] ?? ""}, ${d < 0 ? `votre abonnement Mon Colis Mali a expiré le ${dateFr(t.paid_until)}` : `votre abonnement Mon Colis Mali se termine le ${dateFr(t.paid_until)}`}. Formule ${PLANS[t.plan].label}${price ? ` : ${money(price).replace(" F", " FCFA")} ${t.period === "an" ? "par an" : "par mois"}` : ""}. Merci de renouveler pour que vos clients continuent à vous trouver. Mon Colis Mali`);
   };
 
@@ -67,7 +68,7 @@ export default function AdminSubscriptions() {
                 <thead><tr><th>TRANSITAIRE</th><th>FORMULE</th><th>PAYÉ JUSQU'AU</th><th>GÉRANT</th><th></th></tr></thead>
                 <tbody>{tenants.map((t) => {
                   const d = t.paid_until ? daysTo(t.paid_until) : null;
-                  const price = priceOf(t.plan, t.period);
+                  const price = priceOf(t.plan, t.period, t.lines?.length ?? 0);
                   return (
                     <tr key={t.id}>
                       <td className="full"><b>{t.name}</b>{t.status === "suspendu" && <span className="pill red" style={{ marginLeft: 6 }}>Suspendu</span>}</td>
@@ -120,11 +121,11 @@ function PaymentForm({ t, onClose, onDone }: { t: TenantOverview; onClose: () =>
   const toast = useToast();
   const [plan, setPlan] = useState<Plan>(t.plan);
   const [period, setPeriod] = useState<Period>(t.period);
-  const [amount, setAmount] = useState(String(priceOf(t.plan, t.period) ?? ""));
+  const [amount, setAmount] = useState(String(priceOf(t.plan, t.period, t.lines?.length ?? 0) ?? ""));
   const [method, setMethod] = useState("orange_money");
   const [ref, setRef] = useState("");
   const act = useAction();
-  const change = (p: Plan, per: Period) => { setPlan(p); setPeriod(per); const v = priceOf(p, per); if (v != null) setAmount(String(v)); };
+  const change = (p: Plan, per: Period) => { setPlan(p); setPeriod(per); const v = priceOf(p, per, t.lines?.length ?? 0); if (v != null) setAmount(String(v)); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     act.run(async () => {
@@ -149,6 +150,7 @@ function PaymentForm({ t, onClose, onDone }: { t: TenantOverview; onClose: () =>
           <label className="field" style={{ flex: "1 1 150px" }}>Reçu par<select value={method} onChange={(e) => setMethod(e.target.value)}>
             {["orange_money", "moov_money", "wave", "especes", "virement", "autre"].map((x) => <option key={x} value={x}>{SUB_METHOD[x]}</option>)}</select></label>
         </div>
+        {extraLines(plan, t.lines?.length ?? 0) > 0 && <span className="small muted">Montant proposé : {PLANS[plan].label} + {extraLines(plan, t.lines?.length ?? 0)} ligne(s) en plus × {money(5000)} / mois ({t.lines?.length} lignes au total).</span>}
         <label className="field">Référence de la transaction (facultatif)<input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ex. : n° de transaction Orange Money" maxLength={80} /></label>
         <span className="small muted">L'abonnement est prolongé de {period === "an" ? "1 an" : "1 mois"} à partir de {t.paid_until && t.paid_until > today() ? `sa fin actuelle (${dateFr(t.paid_until)})` : "aujourd'hui"}, et l'espace est réactivé s'il était suspendu. Le transitaire voit ce paiement dans « Mon abonnement ».</span>
         <ErrorBox error={act.error} />
