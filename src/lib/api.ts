@@ -1,7 +1,7 @@
 // Tout ce qui parle au serveur passe par ici.
 import { sb, SUPABASE_URL, SUPABASE_KEY } from "./supabase";
 import { normPhone, phoneEmail } from "./format";
-import type { SaActivity, SaMonth, SubPayment, Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
+import type { AppNotice, PaySettings, SaActivity, SaMonth, SubPayment, Announcement, Claim, ClaimKind, ClaimStatus, GroupRequest, GroupStatus, ClientHit, Declaration, DirectoryTenant, Line, Membership, Mode, Notice, Parcel, ParcelStatus, PayMethod, Period, Plan, Profile, Shipment, Tenant, TenantOverview, UiStyle } from "./types";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -315,4 +315,32 @@ export async function subPayments(tenantId?: string) {
   let q = sb.from("subscription_payments").select("*").order("created_at", { ascending: false }).limit(200);
   if (tenantId) q = q.eq("tenant_id", tenantId);
   return (must(await q) ?? []) as SubPayment[];
+}
+
+/* ---------- paiement par dépôt + notifications ---------- */
+export const paySettings = async () =>
+  must(await sb.from("platform_pay_settings").select("pay_orange,pay_moov,pay_wave,pay_name,pay_note").eq("id", 1).maybeSingle()) as PaySettings | null;
+export async function savePaySettings(s: PaySettings) {
+  must(await sb.from("platform_pay_settings").update({ ...s, updated_at: new Date().toISOString() }).eq("id", 1));
+}
+export async function submitPayment(tenantId: string, plan: Plan, period: Period, method: string, phone: string, proof: Blob, ref: string) {
+  const path = `${tenantId}/${crypto.randomUUID()}.jpg`;
+  const up = await sb.storage.from("preuves").upload(path, proof, { contentType: "image/jpeg" });
+  if (up.error) throw new Error("La capture n'a pas pu être envoyée. Réessayez.");
+  return must(await sb.rpc("submit_subscription_payment", { p_tenant: tenantId, p_plan: plan, p_period: period, p_method: method, p_phone: phone, p_proof_path: path, p_ref: ref })) as string;
+}
+export async function proofUrl(path: string) {
+  const { data } = await sb.storage.from("preuves").createSignedUrl(path, 3600);
+  return data?.signedUrl ?? null;
+}
+export const saValidatePayment = async (id: string, ok: boolean, note: string) =>
+  must(await sb.rpc("sa_validate_payment", { p_id: id, p_ok: ok, p_note: note })) as string | null;
+export const saRemind = async (tenantId: string) => { must(await sb.rpc("sa_remind", { p_tenant: tenantId })); };
+export async function notices(audience: "superadmin" | "tenant", tenantId?: string, limit = 50) {
+  let q = sb.from("app_notices").select("*").eq("audience", audience).order("created_at", { ascending: false }).limit(limit);
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  return (must(await q) ?? []) as AppNotice[];
+}
+export async function markNoticesRead(ids: string[]) {
+  if (ids.length) must(await sb.from("app_notices").update({ read_at: new Date().toISOString() }).in("id", ids));
 }

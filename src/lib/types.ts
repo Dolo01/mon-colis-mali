@@ -64,4 +64,6 @@ export interface SaActivity {
   collected: number; to_collect: number; clients: number; new_clients: number; open_claims: number; pending_groups: number; last_activity: string | null;
 }
 export interface SaMonth { month: string; received: number; delivered: number; collected: number; new_clients: number }
-export interface SubPayment { id: string; tenant_id: string; plan: Plan; period: Period; amount: number; provider: string; provider_ref: string | null; status: "en_attente" | "paye" | "echoue"; created_at: string; paid_at: string | null }
+export interface SubPayment { id: string; tenant_id: string; plan: Plan; period: Period; amount: number; provider: string; provider_ref: string | null; status: "en_attente" | "paye" | "echoue"; created_at: string; paid_at: string | null; payer_phone?: string | null; proof_path?: string | null; note?: string; reviewed_at?: string | null }
+export interface PaySettings { pay_orange: string; pay_moov: string; pay_wave: string; pay_name: string; pay_note: string }
+export interface AppNotice { id: string; audience: "superadmin" | "tenant"; tenant_id: string | null; kind: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string }

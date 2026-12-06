@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { Outlet, useOutletContext, useParams } from "react-router-dom";
-import { changePassword, finishOnboarding, tenantLines } from "../../lib/api";
-import { linesSubtitle } from "../../lib/format";
+import { Link, Outlet, useOutletContext, useParams } from "react-router-dom";
+import { changePassword, finishOnboarding, markNoticesRead, notices, tenantLines, tenantSubscription } from "../../lib/api";
+import { dateFr, linesSubtitle } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import type { Line, Membership, UiStyle } from "../../lib/types";
 import { ErrorBox, SideShell, TopShell, useAction, useLoad, type NavItem } from "../../ui";
@@ -33,11 +33,42 @@ export default function TrLayout() {
     ...(me!.profile.platform_role === "superadmin" ? [{ to: "/admin", label: "← Super admin", short: "SUPER ADMIN" }] : []),
   ];
   const sub = linesSubtitle([...new Set((lines.data ?? []).filter((l) => l.active).map((l) => l.origin_country))]);
-  const outlet = <Outlet context={{ m, isManager, lines: lines.data, reloadLines: lines.reload } satisfies TrCtx} />;
+  const outlet = <><NoticeBar m={m} isManager={isManager} /><Outlet context={{ m, isManager, lines: lines.data, reloadLines: lines.reload } satisfies TrCtx} /></>;
 
   return m.tenant.ui_style === "billet"
     ? <TopShell brand={m.tenant.name} logo={m.tenant.logo_url} nav={nav}>{outlet}</TopShell>
     : <SideShell brand={m.tenant.name} sub={sub} logo={m.tenant.logo_url} nav={nav}>{outlet}</SideShell>;
+}
+
+/** Bandeaux en haut de chaque page : abonnement qui expire et notifications de Mon Colis Mali. */
+function NoticeBar({ m, isManager }: { m: Membership; isManager: boolean }) {
+  const data = useLoad(async () => {
+    const [sub, list] = await Promise.all([tenantSubscription(m.tenant_id), notices("tenant", m.tenant_id, 20)]);
+    return { sub, list: list.filter((n) => !n.read_at) };
+  }, [m.tenant_id]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const sub = data.data?.sub;
+  const base = `/t/${m.tenant_id}`;
+  const left = sub?.paid_until ? Math.ceil((new Date(sub.paid_until + "T23:59:59").getTime() - Date.now()) / 86400000) : null;
+  const unread = (data.data?.list ?? []).filter((n) => !hidden.includes(n.id));
+  const ok = (id: string) => { setHidden((h) => [...h, id]); markNoticesRead([id]).catch(() => {}); };
+  const pay = isManager ? <Link to={`${base}/abonnement`} className="btn sm orange">Payer</Link> : <span className="small">Prévenez votre gérant.</span>;
+
+  return (
+    <>
+      {left != null && left < 0 && <div className="err row between wrap noticebar">Votre abonnement a expiré le {dateFr(sub!.paid_until!)}.{pay}</div>}
+      {left != null && left >= 0 && left <= 7 && <div className="note row between wrap noticebar">Votre abonnement expire {left === 0 ? "aujourd'hui" : `dans ${left} jour${left > 1 ? "s" : ""}`} ({dateFr(sub!.paid_until!)}).{pay}</div>}
+      {unread.map((n) => (
+        <div key={n.id} className={(n.kind === "paiement_refuse" ? "err" : "note") + " row between wrap noticebar"}>
+          <span><b>{n.title}</b>{n.body ? ` · ${n.body}` : ""}</span>
+          <span className="row" style={{ gap: 8 }}>
+            {n.link && isManager && <Link to={`${base}/${n.link}`} className="btn sm ghost" onClick={() => ok(n.id)}>Voir</Link>}
+            <button type="button" className="btn sm" onClick={() => ok(n.id)}>OK</button>
+          </span>
+        </div>
+      ))}
+    </>
+  );
 }
 
 /** Première connexion : nouveau mot de passe + choix du style (maquette « tr-bienvenue »). */
