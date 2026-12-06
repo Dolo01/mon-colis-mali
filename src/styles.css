@@ -547,3 +547,10 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .closed { background: var(--green-soft); color: var(--green); border-radius: 14px; padding: 12px 14px; }
 .nowrap { white-space: nowrap; }
 .lineprice{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px}
+
+/* Téléphone : l'appli reste fixe.
+   - Safari (iPhone) zoome tout seul sur un champ dont le texte fait moins de 16 px : on met 16 px partout.
+   - La page ne peut plus glisser sur les côtés. */
+input, select, textarea { font-size: 16px; }
+html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+body { overscroll-behavior-x: none; }
