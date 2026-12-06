@@ -375,7 +375,7 @@ export const parcelReceipt = async (parcelId: string) => must(await sb.rpc("parc
 export async function uploadLogo(tenantId: string, img: Blob) {
   const ext = img.type === "image/png" ? "png" : img.type === "image/jpeg" ? "jpg" : "webp";
   const path = `${tenantId}/logo-${Date.now()}.${ext}`;
-  const up = await sb.storage.from("logos").upload(path, img, { contentType: img.type || "image/webp", upsert: true });
+  const up = await sb.storage.from("logos").upload(path, img, { contentType: img.type || "image/webp" });
   if (up.error) throw new Error("Le logo n'a pas pu être envoyé : " + up.error.message);
   return sb.storage.from("logos").getPublicUrl(path).data.publicUrl;
 }
