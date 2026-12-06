@@ -14,6 +14,7 @@ import TrSettings from "./pages/tr/Settings";
 import TrSubscription from "./pages/tr/Subscription";
 import ClientHome from "./pages/client/Home";
 import ClientAddresses from "./pages/client/Addresses";
+import ClientSoon from "./pages/client/Soon";
 import ClientParcels from "./pages/client/Parcels";
 import ClientProfile from "./pages/client/Profile";
 
@@ -68,9 +69,12 @@ function App() {
         <Route path="*" element={<div className="card"><h2>Bientôt disponible</h2><p className="muted" style={{ margin: 0 }}>Cette partie (colis, envois, remise, réclamations) est la prochaine étape de construction.</p></div>} />
       </Route>
 
-      <Route path="/c" element={<Guard need="client"><ClientHome /></Guard>} />
+      <Route path="/c" element={<Guard need="client"><ClientParcels /></Guard>} />
+      <Route path="/c/transitaires" element={<Guard need="client"><ClientHome /></Guard>} />
       <Route path="/c/adresses" element={<Guard need="client"><ClientAddresses /></Guard>} />
-      <Route path="/c/colis" element={<Guard need="client"><ClientParcels /></Guard>} />
+      <Route path="/c/colis" element={<Navigate to="/c" replace />} />
+      <Route path="/c/declarer" element={<Guard need="client"><ClientSoon title="Déclarer un colis" text="Vous pourrez annoncer un colis avec son numéro de suivi pour qu'il soit retrouvé plus vite. C'est facultatif." /></Guard>} />
+      <Route path="/c/prix" element={<Guard need="client"><ClientSoon title="Calculer un prix" text="Le calculateur de prix par ligne et par mode arrive à la prochaine étape." /></Guard>} />
       <Route path="/c/profil" element={<Guard need="client"><ClientProfile /></Guard>} />
 
       <Route path="*" element={<Home />} />

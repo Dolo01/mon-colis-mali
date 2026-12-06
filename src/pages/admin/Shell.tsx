@@ -6,8 +6,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const { me } = useSession();
   return (
     <SideShell
-      brand="Mon Colis Mali" sub="Super administrateur" logo="/logo.webp"
-      user={me?.profile.full_name ?? ""}
+      brand="Mon Colis Mali"
+      head={<div className="sahead"><span className="logo-txt">Mon Colis <span>Mali</span></span><span className="sabadge">SUPER ADMIN</span></div>}
       nav={[
         { to: "/admin", label: "Transitaires", end: true },
         { to: "/admin/nouveau", label: "Créer un transitaire" },

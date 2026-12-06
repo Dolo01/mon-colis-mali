@@ -117,13 +117,17 @@ export const IconPin = I("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 
 export const IconUser = I("M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z");
 
 /* ---------- cadre avec menu sur le côté (transitaire, super admin) ---------- */
-export interface NavItem { to: string; label: string; soon?: boolean; end?: boolean }
+export interface NavItem { to: string; label: string; short?: string; end?: boolean }
 
-export function SideShell({ brand, sub, logo, nav, user, children }: {
-  brand: string; sub: string; logo?: string | null; nav: NavItem[]; user: string; children: ReactNode;
+function LogoutButton({ className }: { className?: string }) {
+  const go = useNavigate();
+  return <button type="button" className={className} onClick={async () => { await signOut(); go("/connexion"); }}>Se déconnecter</button>;
+}
+
+export function SideShell({ brand, sub, logo, head, nav, children }: {
+  brand: string; sub?: string; logo?: string | null; head?: ReactNode; nav: NavItem[]; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const go = useNavigate();
   return (
     <div className="shell">
       <div className="mtop">
@@ -131,21 +135,32 @@ export function SideShell({ brand, sub, logo, nav, user, children }: {
         <button type="button" onClick={() => setOpen(true)} aria-expanded={open}>Menu</button>
       </div>
       <nav className={"side" + (open ? " open" : "")} aria-label="Menu">
-        <div className="row between">
-          <div className="brand"><Avatar name={brand} url={logo} /><span><b>{brand}</b><span>{sub}</span></span></div>
+        <div className="row between" style={{ alignItems: "flex-start" }}>
+          {head ?? <div className="brand"><Avatar name={brand} url={logo} /><span><b>{brand}</b>{sub && <span>{sub}</span>}</span></div>}
           {open && <button type="button" className="btn sm ghost" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button>}
         </div>
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>
-            {n.label}{n.soon && <span className="soon">bientôt</span>}
-          </NavLink>
+          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>{n.label}</NavLink>
         ))}
-        <div className="foot">
-          <span>Connecté : <b>{user}</b></span>
-          <button type="button" className="btn sm ghost" onClick={async () => { await signOut(); go("/connexion"); }}>Se déconnecter</button>
-        </div>
+        <div className="foot"><LogoutButton className="navbtn" /></div>
       </nav>
       <main className="main">{children}</main>
+    </div>
+  );
+}
+
+/** Style « billet d'avion » : menu en haut, comme un tableau des départs. */
+export function TopShell({ brand, logo, nav, children }: { brand: string; logo?: string | null; nav: NavItem[]; children: ReactNode }) {
+  return (
+    <div className="tshell">
+      <header className="thead">
+        <span className="tbrand"><Avatar name={brand} url={logo} /><b>{brand}</b></span>
+        <nav aria-label="Menu">
+          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.short ?? n.label}</NavLink>)}
+        </nav>
+        <LogoutButton className="tout" />
+      </header>
+      <main className="tmain">{children}</main>
     </div>
   );
 }
@@ -160,17 +175,38 @@ export function PageHead({ title, sub, right }: { title: string; sub?: ReactNode
 }
 
 /* ---------- cadre client (téléphone) ---------- */
+export const IconBuilding = I("M4 21V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16M16 9h3a1 1 0 0 1 1 1v11M2 21h20M8 8h4M8 12h4M8 16h4");
+export const IconPlus = I("M12 5v14M5 12h14");
+export const IconCalc = I("M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM8 6h8v4H8zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01");
+
 export function ClientShell({ children }: { children: ReactNode }) {
   return (
     <div className="cshell">
       {children}
-      <nav className="bnav" aria-label="Menu">
-        <NavLink to="/c" end><IconHome />Accueil</NavLink>
-        <NavLink to="/c/colis"><IconBox />Mes colis</NavLink>
-        <NavLink to="/c/adresses"><IconPin />Adresses</NavLink>
-        <NavLink to="/c/profil"><IconUser />Profil</NavLink>
+      <nav className="bnav" aria-label="Navigation">
+        <NavLink to="/c" end><IconBox /><span className="lc">Mes colis</span><span className="lb">Billets</span></NavLink>
+        <NavLink to="/c/transitaires"><IconBuilding /><span>Transitaires</span></NavLink>
+        <NavLink to="/c/declarer"><IconPlus /><span>Déclarer</span></NavLink>
+        <NavLink to="/c/prix"><IconCalc /><span>Prix</span></NavLink>
       </nav>
     </div>
+  );
+}
+
+/** En-tête bleu des écrans client : logo + pastille du profil, ou lien retour. */
+export function CHead({ title, sub, back, name }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; name?: string }) {
+  return (
+    <header className="chead">
+      {back ? <NavLink to={back.to} end className="cback">‹ {back.label}</NavLink> : (
+        <div className="row between">
+          <span className="logo-txt">Mon Colis <span>Mali</span></span>
+          {name && <NavLink to="/c/profil" className="cme" aria-label="Mon profil">{initials(name)}</NavLink>}
+        </div>
+      )}
+      <span className="ctag">MON COLIS MALI{name ? ` · ${name.split(" ")[0]!.toUpperCase()} ${(name.split(" ")[1] ?? "").slice(0, 1).toUpperCase()}${name.split(" ")[1] ? "." : ""}` : ""}</span>
+      <h1>{title}</h1>
+      {sub && <p>{sub}</p>}
+    </header>
   );
 }
 

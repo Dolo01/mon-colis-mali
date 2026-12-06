@@ -35,3 +35,13 @@ export const initials = (name: string) =>
 
 export const dateFr = (d: string | null | undefined) =>
   d ? new Date(d + (d.length === 10 ? "T00:00:00" : "")).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+/** « Chine → Mali » : les maquettes nomment toujours la ligne par son pays d'arrivée. */
+export const lineLabel = (origin: string) => `${origin} → Mali`;
+/** « Chine · Dubaï → Mali » sous le nom du transitaire. */
+export const linesSubtitle = (origins: string[]) => (origins.length ? `${origins.join(" · ")} → Mali` : "");
+/** « 3 décembre » ou « mercredi 3 décembre ». */
+export const todayFr = () => {
+  const s = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};

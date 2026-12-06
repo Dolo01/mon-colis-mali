@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { Outlet, useOutletContext, useParams } from "react-router-dom";
-import { changePassword, finishOnboarding } from "../../lib/api";
+import { changePassword, finishOnboarding, tenantLines } from "../../lib/api";
+import { linesSubtitle } from "../../lib/format";
 import { useSession } from "../../lib/session";
-import type { Membership, UiStyle } from "../../lib/types";
-import { ErrorBox, SideShell, Wall, useAction } from "../../ui";
+import type { Line, Membership, UiStyle } from "../../lib/types";
+import { ErrorBox, SideShell, TopShell, useAction, useLoad, type NavItem } from "../../ui";
 
-export interface TrCtx { m: Membership; isManager: boolean }
+export interface TrCtx { m: Membership; isManager: boolean; lines: Line[] | null; reloadLines: () => void }
 export const useTr = () => useOutletContext<TrCtx>();
 
 export default function TrLayout() {
   const { tid } = useParams();
   const { me } = useSession();
   const m = me?.memberships.find((x) => x.tenant_id === tid);
+  const lines = useLoad(() => (m ? tenantLines(m.tenant_id) : Promise.resolve([] as Line[])), [m?.tenant_id]);
 
   if (!m) {
     // Super admin qui n'est pas membre : pas d'accès aux colis d'un transitaire.
@@ -21,26 +23,24 @@ export default function TrLayout() {
 
   const isManager = m.role === "gerant";
   const base = `/t/${m.tenant_id}`;
-  return (
-    <SideShell
-      brand={m.tenant.name} sub={m.role === "gerant" ? "Gérant" : m.label || "Agent"} logo={m.tenant.logo_url}
-      user={me!.profile.full_name}
-      nav={[
-        { to: base, label: "Tableau de bord", end: true },
-        { to: `${base}/colis`, label: "Enregistrer un colis", soon: true },
-        { to: `${base}/envois`, label: "Envois et arrivées", soon: true },
-        { to: `${base}/remise`, label: "Remise des colis", soon: true },
-        { to: `${base}/reclamations`, label: "Réclamations", soon: true },
-        ...(isManager ? [{ to: `${base}/parametres`, label: "Paramètres" }, { to: `${base}/abonnement`, label: "Mon abonnement" }] : []),
-        ...(me!.profile.platform_role === "superadmin" ? [{ to: "/admin", label: "← Super admin" }] : []),
-      ]}
-    >
-      <Outlet context={{ m, isManager } satisfies TrCtx} />
-    </SideShell>
-  );
+  const nav: NavItem[] = [
+    { to: base, label: "Tableau de bord", short: "DÉPARTS", end: true },
+    { to: `${base}/colis`, label: "Enregistrer un colis", short: "ENREGISTRER" },
+    { to: `${base}/envois`, label: "Envois et arrivées", short: "ENVOIS" },
+    { to: `${base}/remise`, label: "Remise des colis", short: "REMISE" },
+    { to: `${base}/reclamations`, label: "Réclamations", short: "RÉCLAMATIONS" },
+    ...(isManager ? [{ to: `${base}/parametres`, label: "Paramètres", short: "PARAMÈTRES" }, { to: `${base}/abonnement`, label: "Mon abonnement", short: "ABONNEMENT" }] : []),
+    ...(me!.profile.platform_role === "superadmin" ? [{ to: "/admin", label: "← Super admin", short: "SUPER ADMIN" }] : []),
+  ];
+  const sub = linesSubtitle([...new Set((lines.data ?? []).filter((l) => l.active).map((l) => l.origin_country))]);
+  const outlet = <Outlet context={{ m, isManager, lines: lines.data, reloadLines: lines.reload } satisfies TrCtx} />;
+
+  return m.tenant.ui_style === "billet"
+    ? <TopShell brand={m.tenant.name} logo={m.tenant.logo_url} nav={nav}>{outlet}</TopShell>
+    : <SideShell brand={m.tenant.name} sub={sub} logo={m.tenant.logo_url} nav={nav}>{outlet}</SideShell>;
 }
 
-/** Première connexion : nouveau mot de passe + choix du style. */
+/** Première connexion : nouveau mot de passe + choix du style (maquette « tr-bienvenue »). */
 function Welcome({ m }: { m: Membership }) {
   const { reload } = useSession();
   const [pw, setPw] = useState("");
@@ -55,42 +55,59 @@ function Welcome({ m }: { m: Membership }) {
       if (pw.length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères.");
       if (pw !== pw2) throw new Error("Les deux mots de passe ne sont pas identiques.");
       await changePassword(pw);
-      await finishOnboarding(m.tenant_id, style);
+      await finishOnboarding(m.tenant_id, isManager ? style : m.tenant.ui_style);
       await reload();
     });
   };
 
   return (
-    <>
-      <Wall />
-      <div className="auth">
-        <form className="auth-box wide card" onSubmit={submit}>
-          <div><span className="eyebrow">Bienvenue chez Mon Colis Mali</span>
-            <h1 style={{ marginTop: 4 }}>Votre espace {m.tenant.name} est prêt</h1>
-            <p className="muted" style={{ margin: "6px 0 0" }}>{isManager ? "Vous êtes le gérant." : `Vous êtes ${m.label || "agent"}.`} Deux petites choses avant de commencer.</p></div>
-          <h2>1. Votre mot de passe</h2>
-          <div className="row wrap">
-            <label className="field grow">Nouveau mot de passe<input type="password" autoComplete="new-password" minLength={6} required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
-            <label className="field grow">Encore une fois<input type="password" autoComplete="new-password" minLength={6} required value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
-          </div>
-          {isManager && (
-            <>
-              <h2>2. Le style de votre espace</h2>
-              <div className="row wrap" role="radiogroup">
-                <label className={"pick grow" + (style === "classique" ? " on" : "")} style={{ flexBasis: 220 }}>
-                  <input type="radio" name="style" checked={style === "classique"} onChange={() => setStyle("classique")} />
-                  <span><b style={{ display: "block" }}>Classique</b><span className="small muted">Clair, menu sur le côté</span></span></label>
-                <label className={"pick grow" + (style === "billet" ? " on" : "")} style={{ flexBasis: 220 }}>
-                  <input type="radio" name="style" checked={style === "billet"} onChange={() => setStyle("billet")} />
-                  <span><b style={{ display: "block" }}>Billet d'avion</b><span className="small muted">Tableau des départs, colis en billets</span></span></label>
-              </div>
-              <span className="small muted">Vous pourrez changer plus tard dans Paramètres. Vos clients choisissent leur propre style.</span>
-            </>
-          )}
-          <ErrorBox error={act.error} />
-          <button className="btn orange" disabled={act.busy}>{act.busy ? "Un instant…" : "Entrer dans mon espace"}</button>
-        </form>
+    <form className="welcome" onSubmit={submit}>
+      <div className="whead">
+        <span className="logo-txt">Mon Colis <span>Mali</span></span>
+        <h1>Bienvenue, {m.tenant.name}</h1>
+        <p className="muted">Votre espace a été créé. {isManager ? "Deux dernières étapes" : "Une dernière étape"} avant de commencer.</p>
       </div>
-    </>
+
+      <section className="card wsec">
+        <h2>1. Choisissez votre mot de passe</h2>
+        <div className="row wrap" style={{ gap: 12 }}>
+          <label className="field" style={{ flex: "1 1 260px" }}>Nouveau mot de passe<input type="password" autoComplete="new-password" minLength={6} required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+          <label className="field" style={{ flex: "1 1 260px" }}>Confirmer<input type="password" autoComplete="new-password" minLength={6} required value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+        </div>
+      </section>
+
+      {isManager && (
+        <section className="card wsec">
+          <div><h2>2. Choisissez le style de votre espace</h2><span className="muted" style={{ fontSize: 14 }}>Vous pourrez le changer à tout moment dans Paramètres.</span></div>
+          <div className="row wrap" style={{ gap: 16, alignItems: "stretch" }} role="radiogroup">
+            <label className={"stylecard" + (style === "classique" ? " on" : "")}>
+              <span className="row"><input type="radio" name="style" checked={style === "classique"} onChange={() => setStyle("classique")} /><b>Classique</b><span className="small muted">clair, simple, menu sur le côté</span></span>
+              <div className="prev-classic" aria-hidden="true">
+                <div className="ps"><i className="a" /><i /><i /><i /></div>
+                <div className="pm"><i className="t" /><div className="pg"><i /><i /><i className="n" /></div><i className="f" /></div>
+              </div>
+            </label>
+            <label className={"stylecard" + (style === "billet" ? " on" : "")}>
+              <span className="row"><input type="radio" name="style" checked={style === "billet"} onChange={() => setStyle("billet")} /><b>Billet d'avion</b><span className="small muted">tableau des départs, colis en billets</span></span>
+              <div className="prev-billet" aria-hidden="true">
+                <div className="pt"><i className="o" /><i /><i /></div>
+                <div className="pb">
+                  <div className="pd">
+                    <span>AIR-1209 · CAN → BKO · <em className="g">ARRIVÉ</em></span>
+                    <span>DXB-044 · DXB → BKO · <em>EN VOL</em></span>
+                    <span>MER-0311 · CAN → BKO · <em>EN MER</em></span>
+                  </div>
+                  <div className="pk"><i className="o" /><i /></div>
+                </div>
+              </div>
+            </label>
+          </div>
+          <span className="muted" style={{ fontSize: 14 }}>Ce style change seulement votre espace. Chaque client choisit le sien dans son profil.</span>
+        </section>
+      )}
+
+      <ErrorBox error={act.error} />
+      <div className="wfoot"><button className="btn orange lg" disabled={act.busy}>{act.busy ? "Un instant…" : "Entrer dans mon espace"}</button></div>
+    </form>
   );
 }

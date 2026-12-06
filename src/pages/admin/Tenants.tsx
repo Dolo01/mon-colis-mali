@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { saUpdateTenant, tenantOverview } from "../../lib/api";
-import { dateFr, PLANS, showPhone } from "../../lib/format";
+import { dateFr, money, PLANS, showPhone } from "../../lib/format";
 import type { Plan, TenantOverview } from "../../lib/types";
-import { Avatar, ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
+import { ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
 import AdminShell from "./Shell";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function statusPill(t: TenantOverview) {
-  if (t.status === "suspendu") return <span className="pill red">Suspendu</span>;
-  if (t.paid_until && t.paid_until < today()) return <span className="pill amber">Paiement en retard</span>;
-  return <span className="pill green">Actif</span>;
-}
+/** « Chine → Bamako » (base) devient « Chine → Mali » comme sur les maquettes. */
+const toMali = (l: string) => l.replace(/→.*$/, "→ Mali");
 
 export default function AdminTenants() {
   const { data, error, loading, reload } = useLoad(tenantOverview);
@@ -21,44 +18,58 @@ export default function AdminTenants() {
   const totalClients = rows.reduce((s, t) => s + Number(t.clients), 0);
   const monthly = rows.filter((t) => t.status === "actif").reduce((s, t) => s + (PLANS[t.plan].month ?? 0), 0);
 
+  const lineCount = new Map<string, number>();
+  rows.forEach((t) => (t.lines ?? []).forEach((l) => { const o = toMali(l).split(" → ")[0]; lineCount.set(o, (lineCount.get(o) ?? 0) + 1); }));
+  const nbLines = [...lineCount.values()].reduce((a, b) => a + b, 0);
+  const planCount = (["pro", "essentiel"] as Plan[]).map((p) => [p, rows.filter((t) => t.status === "actif" && t.plan === p).length] as const).filter(([, n]) => n > 0);
+
   return (
     <AdminShell>
-      <PageHead title="Transitaires" sub={`${rows.length} transitaire${rows.length > 1 ? "s" : ""} · ${totalClients} client${totalClients > 1 ? "s" : ""}`}
+      <PageHead title="Transitaires" sub="Toi seul crées les transitaires et leurs lignes"
         right={<Link className="btn orange" to="/admin/nouveau">+ Créer un transitaire</Link>} />
 
-      <div className="grid2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-        <div className="card"><span className="eyebrow">Transitaires actifs</span><b style={{ fontSize: 28 }}>{rows.filter((t) => t.status === "actif").length}</b></div>
-        <div className="card"><span className="eyebrow">Clients inscrits</span><b style={{ fontSize: 28 }}>{totalClients}</b></div>
-        <div className="card"><span className="eyebrow">Abonnements / mois</span><b style={{ fontSize: 28 }}>{new Intl.NumberFormat("fr-FR").format(monthly)} F</b><span className="small muted">Hors Entreprise (prix à discuter)</span></div>
+      <div className="stats4">
+        <div className="stat"><span>Transitaires actifs</span><b>{rows.filter((t) => t.status === "actif").length}</b></div>
+        <div className="stat"><span>Lignes ouvertes</span><b>{nbLines}</b><small>{[...lineCount].map(([o, n]) => `${o} ${n}`).join(" · ")}</small></div>
+        <div className="stat"><span>Clients inscrits</span><b>{new Intl.NumberFormat("fr-FR").format(totalClients)}</b></div>
+        <div className="stat dark"><span>Abonnements du mois</span><b>{money(monthly)}</b><small>{planCount.map(([p, n]) => `${n} ${PLANS[p].label}`).join(" · ") || "—"}</small></div>
       </div>
 
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data ? <Loading /> : (
-        <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-          {!rows.length ? <div className="empty">Aucun transitaire pour l'instant. Commencez par créer Mon Colis Mali.</div> : (
+        <div className="card tablecard">
+          {!rows.length ? <div className="empty">Aucun transitaire pour l'instant.</div> : (
             <div className="scroll-x">
               <table className="tbl">
-                <thead><tr><th>Transitaire</th><th>Lignes</th><th>Formule</th><th>Clients</th><th>Payé jusqu'au</th><th>État</th><th></th></tr></thead>
+                <thead><tr><th>TRANSITAIRE</th><th>LIGNES</th><th>GÉRANT</th><th>ABONNEMENT</th><th>CLIENTS</th><th>STATUT</th><th></th></tr></thead>
                 <tbody>
-                  {rows.map((t) => (
-                    <tr key={t.id}>
-                      <td><div className="row"><Avatar name={t.name} /><div><b>{t.name}</b>{!t.visible && <span className="pill" style={{ marginLeft: 6 }}>Caché</span>}
-                        <div className="small muted">{t.manager_name ?? "—"} · <span className="mono">{showPhone(t.manager_phone)}</span></div></div></div></td>
-                      <td className="small">{(t.lines ?? []).join(", ") || "—"}</td>
-                      <td>{PLANS[t.plan].label} <span className="small muted">/ {t.period}</span></td>
-                      <td>{t.clients}{t.client_limit ? <span className="muted"> / {t.client_limit}</span> : <span className="muted"> / ∞</span>}</td>
-                      <td>{dateFr(t.paid_until)}</td>
-                      <td>{statusPill(t)}</td>
-                      <td><button type="button" className="btn sm ghost" onClick={() => setEdit({ ...t })}>Gérer</button></td>
-                    </tr>
-                  ))}
+                  {rows.map((t) => {
+                    const late = t.paid_until && t.paid_until < today();
+                    const days = late ? Math.round((Date.now() - new Date(t.paid_until + "T00:00:00").getTime()) / 86400000) : 0;
+                    const full = t.client_limit != null && t.clients >= t.client_limit;
+                    const near = t.client_limit != null && t.clients >= t.client_limit * 0.9;
+                    const p = PLANS[t.plan];
+                    return (
+                      <tr key={t.id}>
+                        <td><b>{t.name}</b>{!t.visible && <span className="pill" style={{ marginLeft: 6 }}>Caché</span>}<br /><span className="small muted">{t.city}</span></td>
+                        <td>{(t.lines ?? []).map((l) => <div key={l}>{toMali(l)}</div>)}</td>
+                        <td>{t.manager_name ?? "—"}{t.manager_phone && <><br /><span className="small muted">{showPhone(t.manager_phone)}</span></>}</td>
+                        <td>{p.month == null ? "Entreprise · sur devis" : t.period === "an" ? `${p.label} annuel · ${money(p.month * 10)}/an` : `${p.label} · ${money(p.month)}/mois`}<br />
+                          {late ? <span className="small" style={{ color: "var(--red)" }}>{days} jour{days > 1 ? "s" : ""} de retard</span>
+                            : <span className="small muted">{t.paid_until ? `jusqu'au ${dateFr(t.paid_until)}` : "—"}</span>}</td>
+                        <td style={full ? { color: "var(--red)", fontWeight: 700 } : near ? { color: "var(--amber)", fontWeight: 700 } : undefined}>{t.clients} / {t.client_limit ?? "∞"}</td>
+                        <td>{t.status === "suspendu" ? <span className="pill red">Suspendu</span> : late ? <span className="pill amber">À relancer</span> : <span className="pill green">Actif</span>}</td>
+                        <td><button type="button" className="btn sm ghost" onClick={() => setEdit({ ...t })}>Gérer</button></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
       )}
-      <p className="small muted" style={{ margin: 0 }}>Vous voyez les chiffres de chaque transitaire, jamais le détail de leurs colis.</p>
+      <p className="small muted" style={{ margin: 0 }}>Tu vois les chiffres de chaque transitaire, jamais le détail de leurs colis. Aucun transitaire ne voit les colis d'un autre.</p>
 
       {edit && <EditTenant t={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
     </AdminShell>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { addMember, tenantLines, tenantTeam, updateMode, updateTenant } from "../../lib/api";
-import { MODE_LABEL, showPhone } from "../../lib/format";
+import { lineLabel, MODE_LABEL, showPhone } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import type { Line, UiStyle } from "../../lib/types";
 import { Avatar, ErrorBox, Loading, Modal, PageHead, copyText, useAction, useLoad, useToast } from "../../ui";
@@ -41,61 +41,60 @@ export default function TrSettings() {
 
   return (
     <>
-    <form className="stack" style={{ gap: 20 }} onSubmit={save}>
+    <form className="stack" style={{ gap: 20, maxWidth: 1060 }} onSubmit={save}>
       <PageHead title="Paramètres" sub="Espace créé par Mon Colis Mali" />
-      <div className="grid2">
-        <section className="card">
+      <div className="row wrap" style={{ gap: 16, alignItems: "stretch" }}>
+        <section className="card" style={{ flex: "1 1 320px", padding: 22 }}>
           <h2>Mon entreprise</h2>
-          <div className="row"><Avatar name={t.name} url={m.tenant.logo_url} size="lg" /><span className="small muted">Le logo personnalisé arrive bientôt.</span></div>
-          <label className="field">Nom<input required minLength={2} maxLength={80} value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} /></label>
+          <div className="row" style={{ gap: 14 }}><Avatar name={t.name} url={m.tenant.logo_url} size="lg" /><button type="button" className="btn ghost" onClick={() => toast("Le changement de logo arrive bientôt.")}>Changer le logo</button></div>
           <label className="field">WhatsApp affiché aux clients<input type="tel" value={t.whatsapp} onChange={(e) => setT({ ...t, whatsapp: e.target.value })} /></label>
-          <div className="row wrap">
-            <label className="field grow">Adresse de retrait au Mali<input value={t.pickup_address} onChange={(e) => setT({ ...t, pickup_address: e.target.value })} /></label>
-            <label className="field" style={{ width: 140 }}>Ville<input value={t.city} onChange={(e) => setT({ ...t, city: e.target.value })} /></label>
-          </div>
+          <label className="field">Adresse de retrait au Mali<input value={t.pickup_address} onChange={(e) => setT({ ...t, pickup_address: e.target.value })} placeholder="Bamako, ACI 2000" /></label>
 
-          <div className="row between" style={{ marginTop: 6 }}><h2>Mon équipe</h2><button type="button" className="btn sm ghost" onClick={() => setAdding(true)}>+ Ajouter un agent</button></div>
+          <h2 style={{ marginTop: 8 }}>Mon équipe</h2>
           <ErrorBox error={team.error} onRetry={team.reload} />
           {team.loading && !team.data ? <Loading /> : (
-            <div className="list">
+            <div className="stack" style={{ gap: 10 }}>
               {(team.data ?? []).map((p) => (
-                <div key={p.user_id} className="row between small">
-                  <span><b>{p.profile?.full_name}</b> · {p.role === "gerant" ? "Gérant" : p.label || "Agent"}</span>
-                  <span className="muted mono">{showPhone(p.profile?.phone)}</span>
+                <div key={p.user_id} className="row between" style={{ fontSize: 14 }}>
+                  <span>{p.profile?.full_name} · {p.role === "gerant" ? "Gérant" : p.label || "Agent"}</span>
+                  <span className="muted">{showPhone(p.profile?.phone)}</span>
                 </div>
               ))}
             </div>
           )}
+          <button type="button" className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setAdding(true)}>+ Ajouter un agent</button>
         </section>
 
-        <section className="card">
+        <section className="card" style={{ flex: "1 1 380px", padding: 22 }}>
           <h2>Mes lignes</h2>
           <ErrorBox error={lines.error} onRetry={lines.reload} />
           {lines.loading && !lines.data ? <Loading /> : draft.map((l, li) => (
             <div key={l.id} className="card flat">
-              <div className="row between"><b>{l.origin_country} → {l.destination_city}</b><span className="small muted">Entrepôt {l.origin_city}</span></div>
-              {l.line_modes.map((x, mi) => (
-                <div key={x.id} className="moderow">
-                  <label className="check"><input type="checkbox" checked={x.active} onChange={(e) => setModeField(li, mi, { active: e.target.checked })} /> {MODE_LABEL[x.mode]}</label>
-                  <input className="input" value={x.delay_label} onChange={(e) => setModeField(li, mi, { delay_label: e.target.value })} aria-label={`Délai ${MODE_LABEL[x.mode]} ${l.origin_country}`} />
-                  <span className="price">
-                    <input className="input" type="number" min={0} inputMode="numeric" value={x.price ?? ""} placeholder="Prix"
-                      onChange={(e) => setModeField(li, mi, { price: e.target.value === "" ? null : Number(e.target.value) })} aria-label={`Prix ${MODE_LABEL[x.mode]} ${l.origin_country}`} />
-                    <span className="muted">F / {x.unit === "m3" ? "m³" : "kg"}</span>
-                  </span>
-                </div>
-              ))}
+              <div className="row between"><b style={{ fontSize: 15 }}>{lineLabel(l.origin_country)}</b><span className="small muted">Entrepôt {l.origin_city}</span></div>
+              {l.line_modes.filter((x) => x.active).map((x) => {
+                const mi = l.line_modes.indexOf(x);
+                return (
+                  <div key={x.id} className="row between" style={{ fontSize: 14 }}>
+                    <span>{MODE_LABEL[x.mode]} · {x.delay_label}</span>
+                    <span className="priceinput">
+                      <input type="number" min={0} inputMode="numeric" value={x.price ?? ""} placeholder="Prix"
+                        onChange={(e) => setModeField(li, mi, { price: e.target.value === "" ? null : Number(e.target.value) })} aria-label={`Tarif ${MODE_LABEL[x.mode]} ${l.origin_country}`} />
+                      <span>F / {x.unit === "m3" ? "m³" : "kg"}</span>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           ))}
           <span className="small muted">Une nouvelle ligne ? Demandez-la à Mon Colis Mali : seul le super administrateur peut l'ajouter.</span>
         </section>
       </div>
 
-      <section className="card">
+      <section className="card" style={{ padding: 22, gap: 12 }}>
         <h2>Apparence</h2>
         <div className="row wrap">
           {(["classique", "billet"] as UiStyle[]).map((s) => (
-            <label key={s} className={"pick grow" + (t.ui_style === s ? " on" : "")} style={{ flexBasis: 240 }}>
+            <label key={s} className={"pick grow" + (t.ui_style === s ? " on" : "")} style={{ flexBasis: 260 }}>
               <input type="radio" name="style" checked={t.ui_style === s} onChange={() => setT({ ...t, ui_style: s })} />
               <span><b style={{ display: "block" }}>{s === "classique" ? "Classique" : "Billet d'avion"}</b>
                 <span className="small muted">{s === "classique" ? "Clair, menu sur le côté" : "Tableau des départs, colis en billets"}</span></span>
@@ -106,7 +105,7 @@ export default function TrSettings() {
       </section>
 
       <ErrorBox error={act.error} />
-      <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" disabled={act.busy}>{act.busy ? "Enregistrement…" : "Enregistrer"}</button></div>
+      <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn lg" disabled={act.busy}>{act.busy ? "Enregistrement…" : "Enregistrer"}</button></div>
     </form>
     {adding && <AddAgent tenantId={m.tenant_id} tenantName={m.tenant.name} onClose={() => setAdding(false)} onDone={team.reload} />}
     </>

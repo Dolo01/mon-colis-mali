@@ -54,6 +54,10 @@ export async function updateMyPrefs(id: string, patch: Partial<Pick<Profile, "ui
   must(await sb.from("profiles").update(patch).eq("id", id));
 }
 
+export async function updateMyName(id: string, full_name: string) {
+  must(await sb.from("profiles").update({ full_name }).eq("id", id));
+}
+
 /* ---------- annuaire et rattachement ---------- */
 export const listTenants = async () => (must(await sb.rpc("list_tenants")) ?? []) as DirectoryTenant[];
 

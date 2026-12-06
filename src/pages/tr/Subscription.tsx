@@ -1,45 +1,100 @@
+import { useState } from "react";
 import { tenantClientCount, tenantSubscription } from "../../lib/api";
-import { dateFr, PLANS } from "../../lib/format";
-import { ErrorBox, Loading, PageHead, useLoad } from "../../ui";
+import { dateFr, money, PLANS } from "../../lib/format";
+import type { Period, Plan } from "../../lib/types";
+import { ErrorBox, Loading, useLoad, useToast } from "../../ui";
 import { useTr } from "./Layout";
 
+const PAY = ["Orange Money", "Moov Money", "Wave", "Carte bancaire"];
+
+/** Mon abonnement (maquette « tr-abonnement »). Le paiement GeniusPay sera branché plus tard. */
 export default function TrSubscription() {
   const { m } = useTr();
+  const toast = useToast();
   const data = useLoad(async () => {
     const [sub, clients] = await Promise.all([tenantSubscription(m.tenant_id), tenantClientCount(m.tenant_id)]);
     return { sub, clients };
   }, [m.tenant_id]);
   const sub = data.data?.sub;
-  const late = sub?.paid_until && sub.paid_until < new Date().toISOString().slice(0, 10);
-  const full = sub?.client_limit != null && (data.data?.clients ?? 0) >= sub.client_limit;
+  const [period, setPeriod] = useState<Period>("an");
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [pay, setPay] = useState(PAY[0]);
+
+  if (data.loading && !data.data) return <Loading />;
+  const cur = sub ? PLANS[sub.plan] : null;
+  const clients = data.data?.clients ?? 0;
+  const limit = sub?.client_limit ?? null;
+  const pct = limit ? Math.min(100, Math.round((clients / limit) * 100)) : 0;
+  const nextPlan: Plan | null = sub?.plan === "essentiel" ? "pro" : sub?.plan === "pro" ? "entreprise" : null;
+  const chosen: Plan = plan ?? nextPlan ?? sub?.plan ?? "essentiel";
+  const price = (p: Plan) => (PLANS[p].month == null ? null : period === "an" ? PLANS[p].month! * 10 : PLANS[p].month!);
+  const until = new Date(); until.setMonth(until.getMonth() + (period === "an" ? 12 : 1));
 
   return (
-    <>
-      <PageHead title="Mon abonnement" sub={m.tenant.name} />
+    <div className="stack" style={{ gap: 20, maxWidth: 1060 }}>
+      <div><span className="small muted">{cur ? `Formule actuelle : ${cur.label}${cur.month ? ` · ${money(cur.month)} / mois` : ""}` : "Aucune formule"}</span>
+        <h1 style={{ marginTop: 4 }}>Mon abonnement</h1></div>
       <ErrorBox error={data.error} onRetry={data.reload} />
-      {data.loading && !data.data ? <Loading /> : sub && (
-        <div className="grid2">
-          <section className="card">
-            <span className="eyebrow">Formule actuelle</span>
-            <div className="row between wrap"><b style={{ fontSize: 24 }}>{PLANS[sub.plan].label}</b>
-              {sub.status === "suspendu" ? <span className="pill red">Suspendu</span> : late ? <span className="pill amber">Paiement en retard</span> : <span className="pill green">Actif</span>}</div>
-            <div className="row between"><span className="muted">Clients</span><b>{data.data!.clients} / {sub.client_limit ?? "illimité"}</b></div>
-            <div className="row between"><span className="muted">Payé jusqu'au</span><b>{dateFr(sub.paid_until)}</b></div>
-            <div className="row between"><span className="muted">Paiement</span><b>{sub.period === "an" ? "À l'année" : "Au mois"}</b></div>
-            {full && <div className="note">Vous avez atteint votre limite de clients : les nouveaux clients ne peuvent plus vous choisir. Passez à la formule suivante pour continuer à grandir.</div>}
-          </section>
-          <section className="card">
-            <h2>Les formules</h2>
-            {(["essentiel", "pro", "entreprise"] as const).map((p) => (
-              <div key={p} className={"pick" + (sub.plan === p ? " on" : "")} style={{ cursor: "default" }}>
-                <span className="grow"><b>{PLANS[p].label}</b><span className="small muted" style={{ display: "block" }}>
-                  {PLANS[p].month ? `${new Intl.NumberFormat("fr-FR").format(PLANS[p].month!)} F / mois · jusqu'à ${PLANS[p].limit} clients` : "Plusieurs agents, clients illimités · prix à discuter"}</span></span>
-              </div>
-            ))}
-            <p className="small muted" style={{ margin: 0 }}>Le paiement en ligne de l'abonnement arrive bientôt. En attendant, contactez Mon Colis Mali pour renouveler ou changer de formule.</p>
-          </section>
+      {sub?.status === "suspendu" && <div className="err">Votre espace est suspendu. Contactez Mon Colis Mali.</div>}
+
+      {limit != null && (
+        <div className="usage">
+          <div className="grow stack" style={{ gap: 8, minWidth: 260 }}>
+            <b style={{ fontSize: 15 }}>Vous avez {clients} client{clients > 1 ? "s" : ""} sur {limit}.</b>
+            <div className="bar"><i style={{ width: pct + "%" }} /></div>
+            <span className="small">À {limit}, les nouveaux clients ne pourront plus vous choisir. Vos clients actuels ne sont pas touchés.</span>
+          </div>
+          {nextPlan && <a href="#payer" className="btn dark" onClick={() => setPlan(nextPlan)}>Passer à {PLANS[nextPlan].label}</a>}
         </div>
       )}
-    </>
+
+      <div className="row wrap" style={{ gap: 16, alignItems: "flex-start" }}>
+        <section id="payer" className="card" style={{ flex: "2 1 520px", padding: 22, gap: 16 }}>
+          <div className="row between wrap">
+            <h2>Choisir et payer</h2>
+            <div className="seg" role="tablist" aria-label="Durée">
+              <button type="button" role="tab" aria-selected={period === "mois"} onClick={() => setPeriod("mois")}>Par mois</button>
+              <button type="button" role="tab" aria-selected={period === "an"} onClick={() => setPeriod("an")}>Par an · 2 mois offerts</button>
+            </div>
+          </div>
+          <div className="plans3" role="radiogroup">
+            {(["essentiel", "pro", "entreprise"] as Plan[]).map((p) => (
+              <label key={p} className={"pick top" + (chosen === p ? " on" : "")}>
+                <input type="radio" name="plan" checked={chosen === p} onChange={() => setPlan(p)} />
+                <span className="stack" style={{ gap: 3 }}><b>{PLANS[p].label}</b>
+                  <b className="pprice">{price(p) == null ? "Sur devis" : money(price(p))}</b>
+                  <span className="small muted">{PLANS[p].limit ? `${period === "an" ? "par an" : "par mois"} · ${PLANS[p].limit} clients` : "plusieurs agents"}</span></span>
+              </label>
+            ))}
+          </div>
+
+          <div className="stack" style={{ gap: 10, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+            <b style={{ fontSize: 15 }}>Payer avec</b>
+            <div className="row wrap">
+              {PAY.map((x) => <button key={x} type="button" className={"btn ghost" + (pay === x ? " sel" : "")} aria-pressed={pay === x} onClick={() => setPay(x)}>{x}</button>)}
+            </div>
+            <span className="small muted">Paiement sécurisé par GeniusPay. Les moyens affichés dépendront de ce que GeniusPay propose au Mali.</span>
+          </div>
+
+          <div className="paybar">
+            <span>{PLANS[chosen].label} · {period === "an" ? "1 an" : "1 mois"}{price(chosen) != null ? ` · valable jusqu'au ${dateFr(until.toISOString().slice(0, 10))}` : ""}</span>
+            <button type="button" className="btn orange" onClick={() => toast(price(chosen) == null
+              ? "Pour la formule Entreprise, contactez Mon Colis Mali."
+              : "Le paiement en ligne GeniusPay arrive bientôt. En attendant, contactez Mon Colis Mali.")}>
+              {price(chosen) == null ? "Demander un devis" : `Payer ${money(price(chosen))}`}</button>
+          </div>
+        </section>
+
+        <section className="card tablecard" style={{ flex: "1 1 300px" }}>
+          <div className="tc-head"><h2>Mes paiements</h2></div>
+          <table className="tbl">
+            <thead><tr><th>DATE</th><th>FORMULE</th><th>MONTANT</th></tr></thead>
+            <tbody><tr><td colSpan={3} className="muted" style={{ textAlign: "center", padding: "20px 14px" }}>Aucun paiement en ligne pour l'instant.</td></tr></tbody>
+          </table>
+          <span className="small muted" style={{ padding: "14px 18px" }}>
+            {sub?.paid_until ? `Votre abonnement est payé jusqu'au ${dateFr(sub.paid_until)}. ` : ""}Chaque paiement aura son reçu à télécharger. Le super admin le voit aussi.</span>
+        </section>
+      </div>
+    </div>
   );
 }
