@@ -464,3 +464,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .declrow { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; padding: 12px 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .declrow .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .declrow:hover b { color: var(--primary); }
+
+/* iPhone : la zone de l'heure et de la batterie reste bleu nuit, le contenu ne passe jamais dessous */
+html { background: var(--navy); }
+body { min-height: 100dvh; overscroll-behavior-y: none; }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--navy); z-index: 100; pointer-events: none; }
