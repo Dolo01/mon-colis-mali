@@ -545,3 +545,4 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .methods > div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .methods b { font-size: 18px; }
 .closed { background: var(--green-soft); color: var(--green); border-radius: 14px; padding: 12px 14px; }
+.nowrap { white-space: nowrap; }

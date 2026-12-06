@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ResetPasswordButton } from "../../ui-extra";
+import { LogoPicker, ResetPasswordButton } from "../../ui-extra";
 import { addMember, tenantLines, tenantTeam, updateMode, updateTenant } from "../../lib/api";
 import { lineLabel, MODE_LABEL, showPhone } from "../../lib/format";
 import { useSession } from "../../lib/session";
@@ -16,6 +16,7 @@ export default function TrSettings() {
   const team = useLoad(() => tenantTeam(m.tenant_id), [m.tenant_id]);
   const [draft, setDraft] = useState<Line[]>([]);
   const [adding, setAdding] = useState(false);
+  const [logoOpen, setLogoOpen] = useState(false);
   const act = useAction();
 
   useEffect(() => { if (lines.data) setDraft(lines.data); }, [lines.data]);
@@ -47,7 +48,7 @@ export default function TrSettings() {
       <div className="row wrap" style={{ gap: 16, alignItems: "stretch" }}>
         <section className="card" style={{ flex: "1 1 320px", padding: 22 }}>
           <h2>Mon entreprise</h2>
-          <div className="row" style={{ gap: 14 }}><Avatar name={t.name} url={m.tenant.logo_url} size="lg" /><button type="button" className="btn ghost" onClick={() => toast("Le changement de logo arrive bientôt.")}>Changer le logo</button></div>
+          <div className="row" style={{ gap: 14 }}><Avatar name={t.name} url={m.tenant.logo_url} size="lg" /><button type="button" className="btn ghost" onClick={() => setLogoOpen(true)}>Changer le logo</button></div>
           <label className="field">WhatsApp affiché aux clients<input type="tel" value={t.whatsapp} onChange={(e) => setT({ ...t, whatsapp: e.target.value })} /></label>
           <label className="field">Adresse de retrait au Mali<input value={t.pickup_address} onChange={(e) => setT({ ...t, pickup_address: e.target.value })} placeholder="Bamako, ACI 2000" /></label>
 
@@ -56,7 +57,7 @@ export default function TrSettings() {
           {team.loading && !team.data ? <Loading /> : (
             <div className="stack" style={{ gap: 10 }}>
               {(team.data ?? []).map((p) => (
-                <div key={p.user_id} className="row between" style={{ fontSize: 14 }}>
+                <div key={p.user_id} className="row between wrap" style={{ fontSize: 14, gap: 6 }}>
                   <span>{p.profile?.full_name} · {p.role === "gerant" ? "Gérant" : p.label || "Agent"}</span>
                   <span className="row" style={{ gap: 8 }}><span className="muted">{showPhone(p.profile?.phone)}</span>
                     {p.role === "agent" && p.profile?.phone && <ResetPasswordButton phone={p.profile.phone} name={p.profile.full_name} tenantId={m.tenant_id} />}</span>
@@ -109,6 +110,8 @@ export default function TrSettings() {
       <ErrorBox error={act.error} />
       <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn lg" disabled={act.busy}>{act.busy ? "Enregistrement…" : "Enregistrer"}</button></div>
     </form>
+    {logoOpen && <LogoPicker tenantId={m.tenant_id} name={m.tenant.name} current={m.tenant.logo_url} onClose={() => setLogoOpen(false)}
+      onDone={async () => { setLogoOpen(false); await reloadMe(); toast("Logo enregistré"); }} />}
     {adding && <AddAgent tenantId={m.tenant_id} tenantName={m.tenant.name} onClose={() => setAdding(false)} onDone={team.reload} />}
     </>
   );

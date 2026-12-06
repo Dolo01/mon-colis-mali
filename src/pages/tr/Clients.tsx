@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { clientParcels, tenantClients } from "../../lib/api";
 import { dateFr, dayFr, downloadCsv, kg, money, showPhone, waLink } from "../../lib/format";
-import type { TenantClient } from "../../lib/types";
-import { ErrorBox, Loading, Modal, useLoad } from "../../ui";
+import type { Parcel, TenantClient } from "../../lib/types";
+import { ErrorBox, Loading, Modal, useLoad, useToast } from "../../ui";
 import { ReceiptModal, ResetPasswordButton } from "../../ui-extra";
 import { StatusPill } from "../../ui-parcel";
 import { useTr } from "./Layout";
+import { EditParcel } from "./EditParcel";
 
 type Filter = "tous" | "a_retirer" | "sans_compte";
 
@@ -68,6 +69,8 @@ export default function TrClients() {
     const { isManager } = useTr();
     const parcels = useLoad(() => clientParcels(m.tenant_id, c.phone, c.client_id), [c.phone]);
     const [rec, setRec] = useState<string | null>(null);
+    const [editing, setEditing] = useState<Parcel | null>(null);
+    const toast = useToast();
     const first = c.name.split(" ")[0] || "";
     return (
       <Modal title={c.name || showPhone(c.phone)} onClose={onClose}>
@@ -93,13 +96,15 @@ export default function TrClients() {
                 <div key={p.id} className="row between wrap" style={{ padding: "10px 12px", borderTop: "1px solid var(--line)", gap: 8, fontSize: 14 }}>
                   <span><b>N° {p.number}</b>{p.description ? ` · ${p.description}` : ""}<br /><span className="small muted">{[kg(p.weight_kg), p.amount_due != null ? money(p.amount_due) : "", dayFr(p.received_at)].filter(Boolean).join(" · ")}</span></span>
                   <span className="row" style={{ gap: 6 }}><StatusPill s={p.status} />
-                    {p.status === "remis" && <button type="button" className="btn sm ghost" onClick={() => setRec(p.id)}>Reçu</button>}</span>
+                    {p.status === "remis" ? <button type="button" className="btn sm ghost" onClick={() => setRec(p.id)}>Reçu</button>
+                      : <button type="button" className="btn sm ghost" onClick={() => setEditing(p)}>Corriger</button>}</span>
                 </div>
               ))}
             </div>
           )}
         </div>
         {rec && <ReceiptModal parcelId={rec} onClose={() => setRec(null)} />}
+        {editing && <EditParcel p={editing} onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); toast(msg); parcels.reload(); data.reload(); }} />}
       </Modal>
     );
   }

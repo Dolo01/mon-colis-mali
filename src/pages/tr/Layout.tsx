@@ -32,6 +32,7 @@ export default function TrLayout() {
     { to: `${base}/clients`, label: "Mes clients", short: "CLIENTS" },
     { to: `${base}/reclamations`, label: "Réclamations et demandes", short: "RÉCLAMATIONS" },
     ...(isManager ? [{ to: `${base}/parametres`, label: "Paramètres", short: "PARAMÈTRES" }, { to: `${base}/abonnement`, label: "Mon abonnement", short: "ABONNEMENT" }] : []),
+    { to: `${base}/compte`, label: "Mon compte", short: "COMPTE" },
     ...(me!.profile.platform_role === "superadmin" ? [{ to: "/admin", label: "← Super admin", short: "SUPER ADMIN" }] : []),
   ];
   const sub = linesSubtitle([...new Set((lines.data ?? []).filter((l) => l.active).map((l) => l.origin_country))]);

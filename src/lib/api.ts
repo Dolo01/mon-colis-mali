@@ -364,3 +364,33 @@ export const closeCash = async (tenantId: string, day: string, counted: number, 
   must(await sb.rpc("close_cash", { p_tenant: tenantId, p_day: day, p_counted: counted, p_note: note })) as string;
 export async function reopenCash(id: string) { must(await sb.from("cash_closings").delete().eq("id", id)); }
 export const parcelReceipt = async (parcelId: string) => must(await sb.rpc("parcel_receipt", { p_parcel: parcelId })) as Receipt;
+
+/* ---------- logo du transitaire ---------- */
+export async function uploadLogo(tenantId: string, img: Blob) {
+  const ext = img.type === "image/png" ? "png" : img.type === "image/jpeg" ? "jpg" : "webp";
+  const path = `${tenantId}/logo-${Date.now()}.${ext}`;
+  const up = await sb.storage.from("logos").upload(path, img, { contentType: img.type || "image/webp", upsert: true });
+  if (up.error) throw new Error("Le logo n'a pas pu être envoyé : " + up.error.message);
+  return sb.storage.from("logos").getPublicUrl(path).data.publicUrl;
+}
+export async function setTenantLogo(tenantId: string, url: string | null) {
+  must(await sb.from("tenants").update({ logo_url: url }).eq("id", tenantId));
+}
+
+/* ---------- corrections de colis, lignes ajoutées par le super admin ---------- */
+export type ParcelPatch = Partial<Pick<Parcel, "client_name" | "client_phone" | "client_id" | "description" | "weight_kg" | "cartons" | "dims" | "volume_m3" | "amount_due" | "mode">>;
+export async function updateParcel(id: string, patch: ParcelPatch) {
+  must(await sb.from("parcels").update(patch).eq("id", id));
+}
+export async function deleteParcel(id: string) {
+  const { data, error } = await sb.from("parcels").delete().eq("id", id).select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Seul le gérant peut supprimer, et seulement un colis encore à l'entrepôt.");
+}
+export async function saAddLine(tenantId: string, l: { origin_country: string; origin_city: string; destination_city: string; warehouse_address: string; warehouse_phone: string;
+  modes: { mode: Mode; delay_label: string; price: number | null }[] }) {
+  const { count } = await sb.from("lines").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId);
+  const { modes, ...line } = l;
+  const row = must(await sb.from("lines").insert({ ...line, tenant_id: tenantId, position: count ?? 0 }).select("id").single()) as { id: string };
+  must(await sb.from("line_modes").insert(modes.map((x) => ({ ...x, line_id: row.id, unit: x.mode === "bateau" ? "m3" : "kg" }))));
+}

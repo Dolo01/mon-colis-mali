@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { changePassword, parcelReceipt, passwordChanged, resetPassword } from "./lib/api";
+import { changePassword, parcelReceipt, passwordChanged, resetPassword, setTenantLogo, uploadLogo } from "./lib/api";
+import { shrinkLogo } from "./lib/image";
 import { dateFr, kg, lineLabel, MODE_LABEL, money, PAY_LABEL, showPhone, timeFr, waLink } from "./lib/format";
 import { useSession } from "./lib/session";
 import type { Receipt } from "./lib/types";
 import { ErrorBox, Loading, Modal, useAction, useLoad } from "./ui";
 
 /** Bouton « Réinitialiser le mot de passe » : confirmation, puis mot de passe provisoire à envoyer par WhatsApp. */
-export function ResetPasswordButton({ phone, name, tenantId, className = "btn sm ghost" }: { phone: string; name: string; tenantId?: string; className?: string }) {
+export function ResetPasswordButton({ phone, name, tenantId, className = "btn sm ghost nowrap" }: { phone: string; name: string; tenantId?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -128,5 +129,51 @@ export function ReceiptView({ r }: { r: Receipt }) {
       </dl>
       <p className="rc-foot">Colis remis contre le code de retrait du client. Merci de votre confiance. · Mon Colis Mali</p>
     </div>
+  );
+}
+
+/** Changer le logo : photo du téléphone / de l'ordinateur, ou lien d'une image sur Internet. */
+export function LogoPicker({ tenantId, name, current, onClose, onDone }: { tenantId: string; name: string; current: string | null; onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [link, setLink] = useState("");
+  const [preview, setPreview] = useState<string | null>(current);
+  const act = useAction();
+  const pickFile = (f: File | null) => { setFile(f); setLink(""); setPreview(f ? URL.createObjectURL(f) : current); };
+  const linkOk = /^https:\/\/\S+$/i.test(link.trim());
+  const save = () => act.run(async () => {
+    let url: string | null = null;
+    if (file) url = await uploadLogo(tenantId, await shrinkLogo(file));
+    else if (link.trim()) {
+      if (!linkOk) throw new Error("Le lien doit commencer par https://");
+      // On vérifie que le lien affiche bien une image, puis on la copie chez nous si le site l'autorise.
+      const ok = await new Promise<boolean>((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = link.trim(); });
+      if (!ok) throw new Error("Ce lien n'affiche pas d'image. Copiez l'adresse de l'image elle-même (clic droit ou appui long → « Copier l'adresse de l'image »).");
+      try {
+        const res = await fetch(link.trim());
+        if (!res.ok) throw new Error();
+        url = await uploadLogo(tenantId, await shrinkLogo(new File([await res.blob()], "logo")));
+      } catch { url = link.trim(); }   // le site refuse la copie : on garde le lien tel quel
+    } else throw new Error("Choisissez une image ou collez un lien.");
+    await setTenantLogo(tenantId, url);
+    onDone();
+  });
+  return (
+    <Modal title="Changer le logo" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="row" style={{ gap: 14 }}>
+          <span className="avatar lg" style={{ width: 84, height: 84 }}>{preview ? <img src={preview} alt="" onError={() => setPreview(null)} /> : name.slice(0, 2).toUpperCase()}</span>
+          <span className="small muted">Le logo apparaît dans votre espace, sur la page d'inscription des clients et sur leurs colis. Une image carrée sur fond blanc ou transparent rend le mieux.</span>
+        </div>
+        <label className="field">Depuis votre téléphone ou ordinateur
+          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
+        <div className="row" style={{ gap: 10, alignItems: "center" }}><hr style={{ flex: 1, border: 0, borderTop: "1px solid var(--line)" }} /><span className="small muted">ou</span><hr style={{ flex: 1, border: 0, borderTop: "1px solid var(--line)" }} /></div>
+        <label className="field">Lien d'une image sur Internet
+          <input inputMode="url" value={link} onChange={(e) => { setLink(e.target.value); setFile(null); if (/^https:\/\//i.test(e.target.value.trim())) setPreview(e.target.value.trim()); }} placeholder="https://…/logo.png" /></label>
+        <span className="small muted">Utilisez votre propre logo, ou une image que vous avez le droit d'utiliser.</span>
+        <ErrorBox error={act.error} />
+        <button type="button" className="btn orange lg" disabled={act.busy || (!file && !link.trim())} onClick={save}>{act.busy ? "Envoi…" : "Enregistrer le logo"}</button>
+        {current && <button type="button" className="btn ghost" disabled={act.busy} onClick={() => act.run(async () => { await setTenantLogo(tenantId, null); onDone(); })}>Retirer le logo</button>}
+      </div>
+    </Modal>
   );
 }

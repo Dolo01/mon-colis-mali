@@ -21,6 +21,7 @@ import TrHandover from "./pages/tr/Handover";
 import TrClaims from "./pages/tr/Claims";
 import TrClients from "./pages/tr/Clients";
 import TrCash from "./pages/tr/Cash";
+import TrAccount from "./pages/tr/Account";
 import { NewPasswordScreen } from "./ui-extra";
 import ClientHome from "./pages/client/Home";
 import ClientAddresses from "./pages/client/Addresses";
@@ -89,6 +90,7 @@ function App() {
         <Route path="reclamations" element={<TrClaims />} />
         <Route path="clients" element={<TrClients />} />
         <Route path="caisse" element={<TrCash />} />
+        <Route path="compte" element={<TrAccount />} />
         <Route path="*" element={<div className="card"><h2>Page introuvable</h2><p className="muted" style={{ margin: 0 }}>Cette page n'existe pas.</p></div>} />
       </Route>
 

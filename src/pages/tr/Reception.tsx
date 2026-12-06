@@ -6,6 +6,7 @@ import type { ClientHit, Mode, Parcel } from "../../lib/types";
 import { ErrorBox, Loading, useAction, useLoad, useToast } from "../../ui";
 import { Label } from "../../ui-parcel";
 import { useTr } from "./Layout";
+import { EditParcel } from "./EditParcel";
 
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
@@ -28,6 +29,7 @@ export default function TrReception() {
   const [wa, setWa] = useState(false);
   const [saved, setSaved] = useState<Parcel | null>(null);
   const [declOk, setDeclOk] = useState(false);
+  const [editing, setEditing] = useState<Parcel | null>(null);
   const search = useAction();
   const save = useAction();
   const today = useLoad(() => tenantParcels(m.tenant_id, { since: startOfDay(), limit: 100 }), [m.tenant_id]);
@@ -176,11 +178,12 @@ export default function TrReception() {
               <b style={{ fontSize: 16 }}>Enregistrés aujourd'hui · {today.data?.length ?? 0}</b>
               {today.loading && !today.data ? <Loading /> : !today.data?.length ? <span className="small muted">Aucun colis pour l'instant.</span> : (
                 <div className="list">{today.data.map((p) => (
-                  <div key={p.id} className="row between" style={{ fontSize: 14, color: p.client_phone ? undefined : "var(--red)" }}>
-                    <span>{p.client_phone ? `${showPhone(p.client_phone)}${p.client_name ? " · " + p.client_name : ""}` : "Non identifié"}<span className="small muted"> · n°{p.number}</span></span><b>{kg(p.weight_kg)}</b></div>
+                  <button key={p.id} type="button" className="hitrow" style={{ fontSize: 14, color: p.client_phone ? undefined : "var(--red)", padding: "6px 0" }} onClick={() => setEditing(p)} title="Corriger ce colis">
+                    <span>{p.client_phone ? `${showPhone(p.client_phone)}${p.client_name ? " · " + p.client_name : ""}` : "Non identifié"}<span className="small muted"> · n°{p.number}</span></span><span className="row" style={{ gap: 8 }}><b>{kg(p.weight_kg)}</b><span className="small" style={{ color: "var(--primary)" }}>Corriger</span></span></button>
                 ))}</div>
               )}
-              <span className="small muted" style={{ lineHeight: 1.5 }}>Un numéro sans compte ? Le colis est quand même enregistré. La personne le retrouvera en s'inscrivant avec ce numéro.</span>
+              {editing && <EditParcel p={editing} onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); toast(msg); today.reload(); }} />}
+              <span className="small muted" style={{ lineHeight: 1.5 }}>Une erreur ? Touchez le colis pour le corriger. Un numéro sans compte ? Le colis est quand même enregistré. La personne le retrouvera en s'inscrivant avec ce numéro.</span>
             </div>
             </div>
           </div>

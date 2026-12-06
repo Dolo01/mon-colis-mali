@@ -4,7 +4,8 @@ import { saUpdateTenant, tenantOverview } from "../../lib/api";
 import { dateFr, money, PLANS, showPhone } from "../../lib/format";
 import type { Plan, TenantOverview } from "../../lib/types";
 import { ErrorBox, Loading, Modal, PageHead, useAction, useLoad, useToast } from "../../ui";
-import { ResetPasswordButton } from "../../ui-extra";
+import { LogoPicker, ResetPasswordButton } from "../../ui-extra";
+import { AddLine } from "./AddLine";
 import AdminShell from "./Shell";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -79,6 +80,7 @@ export default function AdminTenants() {
 
 function EditTenant({ t: initial, onClose, onSaved }: { t: TenantOverview; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState(initial);
+  const [sub, setSub] = useState<"line" | "logo" | null>(null);
   const act = useAction();
   const toast = useToast();
   const setPlan = (plan: Plan) => setT({ ...t, plan, client_limit: PLANS[plan].limit });
@@ -108,6 +110,12 @@ function EditTenant({ t: initial, onClose, onSaved }: { t: TenantOverview; onClo
       <div className="row wrap"><button type="button" className="btn sm ghost" onClick={() => extend(1)}>+ 1 mois</button><button type="button" className="btn sm ghost" onClick={() => extend(12)}>+ 1 an</button></div>
       <label className="check"><input type="checkbox" checked={t.visible} onChange={(e) => setT({ ...t, visible: e.target.checked })} /> Visible dans la liste à l'inscription des clients</label>
       <label className="check"><input type="checkbox" checked={t.status === "suspendu"} onChange={(e) => setT({ ...t, status: e.target.checked ? "suspendu" : "actif" })} /> Suspendre ce transitaire</label>
+      <div className="row wrap" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+        <button type="button" className="btn sm ghost" onClick={() => setSub("line")}>+ Ajouter une ligne</button>
+        <button type="button" className="btn sm ghost" onClick={() => setSub("logo")}>Changer le logo</button>
+      </div>
+      {sub === "line" && <AddLine tenantId={t.id} name={t.name} onClose={() => setSub(null)} onDone={() => { setSub(null); toast("Ligne ajoutée"); onSaved(); }} />}
+      {sub === "logo" && <LogoPicker tenantId={t.id} name={t.name} current={null} onClose={() => setSub(null)} onDone={() => { setSub(null); toast("Logo enregistré"); }} />}
       {t.manager_phone && <div className="row between wrap" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
         <span className="small">Gérant : <b>{t.manager_name}</b> · {showPhone(t.manager_phone)}</span>
         <ResetPasswordButton phone={t.manager_phone} name={t.manager_name ?? ""} /></div>}
