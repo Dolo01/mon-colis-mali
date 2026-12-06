@@ -191,6 +191,13 @@ export async function findClients(tenantId: string, q: string): Promise<ClientHi
   }
   return [...out.values()].slice(0, 8);
 }
+/** Colis annoncés par les clients et pas encore reçus à l'entrepôt. */
+export async function tenantDeclarations(tenantId: string): Promise<(Declaration & { client: { id: string; full_name: string; phone: string } | null })[]> {
+  const decl = (must(await sb.from("declarations").select("*").eq("tenant_id", tenantId).is("parcel_id", null).order("created_at", { ascending: false }).limit(200)) ?? []) as Declaration[];
+  const ids = [...new Set(decl.map((d) => d.client_id))];
+  const profs = ids.length ? ((must(await sb.from("profiles").select("id,full_name,phone").in("id", ids)) ?? []) as { id: string; full_name: string; phone: string }[]) : [];
+  return decl.map((d) => ({ ...d, client: profs.find((p) => p.id === d.client_id) ?? null }));
+}
 export interface NewParcel {
   tenant_id: string; line_id: string; mode: Mode; client_id: string | null; client_phone: string; client_name: string;
   declaration_id: string | null; description: string; weight_kg: number | null; cartons: number; dims: string; volume_m3: number | null; amount_due: number | null;

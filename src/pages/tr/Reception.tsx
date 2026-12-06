@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createParcel, findClients, tenantParcels } from "../../lib/api";
-import { kg, lineLabel, MODE_LABEL, money, normPhone, num, priceFor, showPhone, volumeM3, waLink } from "../../lib/format";
+import { createParcel, findClients, tenantDeclarations, tenantParcels } from "../../lib/api";
+import { dayFr, kg, lineLabel, MODE_LABEL, money, normPhone, num, priceFor, showPhone, volumeM3, waLink } from "../../lib/format";
 import { shrinkPhoto } from "../../lib/image";
 import type { ClientHit, Mode, Parcel } from "../../lib/types";
 import { ErrorBox, Loading, useAction, useLoad, useToast } from "../../ui";
@@ -27,9 +27,11 @@ export default function TrReception() {
   const [notify, setNotify] = useState(true);
   const [wa, setWa] = useState(false);
   const [saved, setSaved] = useState<Parcel | null>(null);
+  const [declOk, setDeclOk] = useState(false);
   const search = useAction();
   const save = useAction();
   const today = useLoad(() => tenantParcels(m.tenant_id, { since: startOfDay(), limit: 100 }), [m.tenant_id]);
+  const decls = useLoad(() => tenantDeclarations(m.tenant_id), [m.tenant_id]);
 
   useEffect(() => { if (!photo) return setPreview(null); const u = URL.createObjectURL(photo); setPreview(u); return () => URL.revokeObjectURL(u); }, [photo]);
   const mode: Mode = (f.mode || modes[0]?.mode || "express") as Mode;
@@ -50,7 +52,7 @@ export default function TrReception() {
     });
   };
   const pick = (h: ClientHit) => {
-    setWho({ id: h.id, name: h.full_name, phone: h.phone, decl: h.decl ?? null });
+    setWho({ id: h.id, name: h.full_name, phone: h.phone, decl: h.decl ?? null }); setDeclOk(false);
     if (h.decl) { setF((x) => ({ ...x, mode: h.decl!.mode, description: h.decl!.description })); if (h.decl.line_id !== line?.id) setLineId(h.decl.line_id); }
   };
   const digits = q.replace(/\D/g, "");
@@ -69,7 +71,7 @@ export default function TrReception() {
     setSaved(p);
     toast(`Colis n°${p.number} enregistré`);
     if (wa && phone) window.open(waLink(phone, `Bonjour${who?.name ? " " + who.name.split(" ")[0] : ""}, votre colis n°${p.number}${weight != null ? ` (${kg(weight)})` : ""} a été enregistré chez ${m.tenant.name} à ${line.origin_city}.`), "_blank");
-    today.reload();
+    today.reload(); decls.reload();
   });
 
   const shownName = saved ? saved.client_name : who?.name ?? "";
@@ -107,8 +109,8 @@ export default function TrReception() {
               {who && (
                 <div className="found">
                   <div className="grow" style={{ minWidth: 220 }}><b style={{ fontSize: 15 }}>Client trouvé : {who.name} · {showPhone(who.phone)}</b>
-                    {who.decl && <span className="small" style={{ display: "block", color: "#2c5a48" }}>A déclaré « {who.decl.description || who.decl.tracking_no} », mode {MODE_LABEL[who.decl.mode]}. Ce colis correspond ?</span>}</div>
-                  {who.decl && <span className="row"><button type="button" className="btn sm green">Oui</button>
+                    {who.decl && <span className="small" style={{ display: "block", color: "#2c5a48" }}>A déclaré « {who.decl.description || who.decl.tracking_no} », mode {MODE_LABEL[who.decl.mode]}. {declOk ? "Ce colis sera relié à sa déclaration." : "Ce colis correspond ?"}</span>}</div>
+                  {who.decl && !declOk && <span className="row"><button type="button" className="btn sm green" onClick={() => setDeclOk(true)}>Oui</button>
                     <button type="button" className="btn sm ghost" onClick={() => setWho({ ...who, decl: null })}>Non, nouveau colis</button></span>}
                 </div>
               )}
@@ -151,7 +153,26 @@ export default function TrReception() {
               </div>
             </div>
 
-            <div className="card" style={{ flex: "1 1 280px", padding: 18, gap: 12 }}>
+            <div className="stack" style={{ flex: "1 1 280px", minWidth: 0, gap: 16 }}>
+            <div className="card" style={{ padding: 18, gap: 12 }}>
+              <b style={{ fontSize: 16 }}>Colis déclarés par les clients · {decls.data?.length ?? 0}</b>
+              <span className="small muted">Annoncés par le client, pas encore reçus. Touchez-en un quand le carton arrive : le formulaire se remplit.</span>
+              {decls.loading && !decls.data ? <Loading /> : !decls.data?.length ? <span className="small muted">Aucune déclaration en attente.</span> : (
+                <div className="list">{decls.data.map((d) => (
+                  <button key={d.id} type="button" className="declrow" onClick={() => {
+                    if (!d.client) return;
+                    setSaved(null); setQ(d.client.phone); setHits([]);
+                    pick({ id: d.client.id, full_name: d.client.full_name, phone: d.client.phone, decl: d });
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}>
+                    <span className="grow"><b>{d.description || "Colis déclaré"}</b>
+                      <span className="small muted">{d.client ? `${d.client.full_name} · ${showPhone(d.client.phone)}` : "Client"} · suivi <span className="mono">{d.tracking_no}</span> · {MODE_LABEL[d.mode]} · {dayFr(d.created_at)}{(lines ?? []).find((l) => l.id === d.line_id) ? ` · ${lineLabel((lines ?? []).find((l) => l.id === d.line_id)!.origin_country)}` : ""}</span></span>
+                    <span className="muted" aria-hidden="true">›</span>
+                  </button>
+                ))}</div>
+              )}
+            </div>
+            <div className="card" style={{ padding: 18, gap: 12 }}>
               <b style={{ fontSize: 16 }}>Enregistrés aujourd'hui · {today.data?.length ?? 0}</b>
               {today.loading && !today.data ? <Loading /> : !today.data?.length ? <span className="small muted">Aucun colis pour l'instant.</span> : (
                 <div className="list">{today.data.map((p) => (
@@ -160,6 +181,7 @@ export default function TrReception() {
                 ))}</div>
               )}
               <span className="small muted" style={{ lineHeight: 1.5 }}>Un numéro sans compte ? Le colis est quand même enregistré. La personne le retrouvera en s'inscrivant avec ce numéro.</span>
+            </div>
             </div>
           </div>
         </>

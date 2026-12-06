@@ -107,7 +107,7 @@ function Ticket({ p }: { p: ClientParcel }) {
   const from = iata(p.line?.origin_city); const to = iata(p.line?.destination_city || p.tenant?.city || "Bamako");
   return (
     <Link to={`/c/colis/${p.id}`} className={"ticket" + (p.status === "remis" ? " past" : "")}>
-      <div className="tmain">
+      <div className="tkmain">
         <div className="trow mono"><span>{(p.tenant?.name ?? "").toUpperCase()}</span><b style={{ color: state[1] }}>{state[0]}</b></div>
         <div className="troute">
           <b>{from}</b>

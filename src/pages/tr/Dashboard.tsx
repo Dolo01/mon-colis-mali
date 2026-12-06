@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { tenantClientCount, tenantParcels, tenantShipments, tenantSubscription } from "../../lib/api";
+import { tenantClientCount, tenantDeclarations, tenantParcels, tenantShipments, tenantSubscription } from "../../lib/api";
 import { dateFr, iata, kg, lineLabel, MODE_LABEL, money, PLANS, showPhone, todayFr } from "../../lib/format";
 import { StatusPill } from "../../ui-parcel";
 import { ErrorBox, Loading, useLoad, useToast } from "../../ui";
@@ -12,9 +12,9 @@ export default function TrDashboard() {
   const toast = useToast();
   const [tab, setTab] = useState<string>("all");
   const data = useLoad(async () => {
-    const [clients, sub, open, recent, ships] = await Promise.all([tenantClientCount(m.tenant_id), tenantSubscription(m.tenant_id),
-      tenantParcels(m.tenant_id, { status: ["entrepot", "en_route", "arrive"], limit: 2000 }), tenantParcels(m.tenant_id, { limit: 8 }), tenantShipments(m.tenant_id)]);
-    return { clients, sub, open, recent, ships };
+    const [clients, sub, open, recent, ships, decls] = await Promise.all([tenantClientCount(m.tenant_id), tenantSubscription(m.tenant_id),
+      tenantParcels(m.tenant_id, { status: ["entrepot", "en_route", "arrive"], limit: 2000 }), tenantParcels(m.tenant_id, { limit: 8 }), tenantShipments(m.tenant_id), tenantDeclarations(m.tenant_id)]);
+    return { clients, sub, open, recent, ships, decls };
   }, [m.tenant_id]);
 
   const nav = useNavigate();
@@ -33,6 +33,7 @@ export default function TrDashboard() {
   const recent = (data.data?.recent ?? []).filter((p) => inTab(p.line_id));
   const lineOf = (id: string) => (lines ?? []).find((l) => l.id === id);
   const shipCount = (id: string) => (data.data?.open ?? []).filter((p) => p.shipment_id === id).length;
+  const declared = (data.data?.decls ?? []).filter((d) => inTab(d.line_id)).length;
   const soon = () => toast("Cette fonction arrive à l'étape 3.");
   const limit = data.data?.sub?.client_limit ?? null;
   const clients = data.data?.clients ?? 0;
@@ -94,6 +95,7 @@ export default function TrDashboard() {
               <div className="row between small" style={{ color: "var(--red)", fontSize: 14 }}><span>Réclamations</span><b>0</b></div>
               <div className="row between" style={{ fontSize: 14 }}><span>Regroupements</span><b>0</b></div>
               <div className="row between" style={{ fontSize: 14, color: "var(--amber)" }}><span>Colis non identifiés</span><b>{unknown}</b></div>
+              <Link to="colis" className="row between" style={{ fontSize: 14, color: "var(--primary)", textDecoration: "none" }}><span>Colis déclarés à recevoir</span><b>{declared}</b></Link>
             </div>
           </div>
         </div>
@@ -152,6 +154,7 @@ export default function TrDashboard() {
             <b style={{ fontSize: 16 }}>À traiter</b>
             <div className="row between" style={{ fontSize: 14, color: "var(--red)" }}><span>Réclamations ouvertes</span><b>0</b></div>
             <div className="row between" style={{ fontSize: 14, color: "var(--primary)" }}><span>Demandes de regroupement</span><b>0</b></div>
+            <Link to="colis" className="row between" style={{ fontSize: 14, color: "var(--ink)", textDecoration: "none" }}><span>Colis déclarés par les clients, à recevoir</span><b>{declared}</b></Link>
           </div>
         </div>
       </div>

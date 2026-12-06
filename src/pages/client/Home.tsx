@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { joinTenant, listTenants, myClientTenants } from "../../lib/api";
+import { joinTenant, listTenants, myClientTenants, myDeclarations, myParcels } from "../../lib/api";
 import { lineLabel, showPhone } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import type { DirectoryTenant } from "../../lib/types";
@@ -10,6 +10,14 @@ import { Avatar, CHead, ClientShell, ErrorBox, Loading, useAction, useLoad, useT
 export default function ClientTransitaires() {
   const { me, reload: reloadMe } = useSession();
   const mine = useLoad(myClientTenants);
+  const mineParcels = useLoad(async () => ({ parcels: await myParcels(), decls: await myDeclarations() }));
+  const summary = (tid: string) => {
+    const ps = (mineParcels.data?.parcels ?? []).filter((p) => p.tenant_id === tid && p.status !== "remis");
+    const n = (s: string) => ps.filter((p) => p.status === s).length;
+    const d = (mineParcels.data?.decls ?? []).filter((x) => x.tenant_id === tid).length;
+    const parts = [n("entrepot") && `${n("entrepot")} à l'entrepôt`, n("en_route") && `${n("en_route")} en route`, n("arrive") && `${n("arrive")} à retirer`, d && `${d} déclaré${d > 1 ? "s" : ""}`].filter(Boolean);
+    return { text: parts.length ? parts.join(" · ") : "Aucun colis en cours", has: ps.length > 0, ready: n("arrive") > 0 };
+  };
 
   return (
     <ClientShell>
@@ -25,7 +33,9 @@ export default function ClientTransitaires() {
                   <div className="small muted">Retrait : {t.pickup_address || t.city}</div></div></div>
                 <div className="row wrap" style={{ gap: 6 }}>
                   {[...new Set(t.lines.filter((l) => l.active).map((l) => l.origin_country))].map((o) => <span key={o} className="pill blue">{lineLabel(o)}</span>)}
-                  <span className="small muted">Aucun colis en cours</span>
+                  {mineParcels.data && (summary(t.id).has
+                    ? <Link to="/c" className={"small" + (summary(t.id).ready ? "" : " muted")} style={{ fontWeight: summary(t.id).ready ? 700 : 400, color: summary(t.id).ready ? "var(--green)" : undefined }}>{summary(t.id).text} ›</Link>
+                    : <span className="small muted">{summary(t.id).text}</span>)}
                 </div>
                 <Link className="btn" to={`/c/adresses?t=${t.id}`}>Mes adresses de livraison</Link>
               </div>

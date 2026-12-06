@@ -296,7 +296,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* style « billet » côté client : fond clair, titres d'embarquement */
 [data-style="billet"] .cshell { background: #e8ecf3; }
 [data-style="billet"] .chead { background: transparent; color: var(--ink); padding: 20px 20px 8px; }
-[data-style="billet"] .chead > .row { display: none; }
+[data-style="billet"] .chead { position: relative; }
+[data-style="billet"] .chead > .row { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; }
+[data-style="billet"] .chead > .row .logo-txt { display: none; }
 [data-style="billet"] .chead .ctag { display: block; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--muted); }
 [data-style="billet"] .chead h1 { font-size: 30px; letter-spacing: -.01em; }
 [data-style="billet"] .chead p { color: var(--muted); }
@@ -430,7 +432,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* billets */
 .ticket { display: flex; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(15,21,49,.08); text-decoration: none; color: inherit; }
 .ticket.past { opacity: .6; }
-.tmain { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.tkmain { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .trow { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
 .trow.mono { letter-spacing: .08em; }
 .troute { display: flex; align-items: center; gap: 8px; }
@@ -459,3 +461,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stops i { width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px #c3cbe0; }
 .stops .on i { background: var(--primary); box-shadow: none; }
 .stops small { color: var(--muted); font-family: var(--f-mono); font-size: 11px; }
+.declrow { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; padding: 12px 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.declrow .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.declrow:hover b { color: var(--primary); }
