@@ -295,7 +295,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 
 /* style « billet » côté client : fond clair, titres d'embarquement */
 [data-style="billet"] .cshell { background: #e8ecf3; }
-[data-style="billet"] .chead { background: transparent; color: var(--ink); padding: 20px 20px 8px; }
+[data-style="billet"] .chead { background: transparent; color: var(--ink); padding: calc(20px + env(safe-area-inset-top, 0px)) 20px 8px; }
 [data-style="billet"] .chead { position: relative; }
 [data-style="billet"] .chead > .row { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; }
 [data-style="billet"] .chead > .row .logo-txt { display: none; }
