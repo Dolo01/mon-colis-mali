@@ -466,6 +466,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .declrow:hover b { color: var(--primary); }
 
 /* iPhone : la zone de l'heure et de la batterie reste bleu nuit, le contenu ne passe jamais dessous */
-html { background: var(--navy); }
+/* Safari 26 (iOS 26) colore les barres du haut et du bas avec le fond du <body> :
+   le body est bleu nuit, le fond clair des pages est porté par #root. */
+html, body { background: var(--navy); }
 body { min-height: 100dvh; overscroll-behavior-y: none; }
+#root { background: var(--bg); min-height: 100dvh; }
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--navy); z-index: 100; pointer-events: none; }
