@@ -40,7 +40,7 @@ export default function AdminTenants() {
         <div className="card tablecard">
           {!rows.length ? <div className="empty">Aucun transitaire pour l'instant.</div> : (
             <div className="scroll-x">
-              <table className="tbl">
+              <table className="tbl cards">
                 <thead><tr><th>TRANSITAIRE</th><th>LIGNES</th><th>GÉRANT</th><th>ABONNEMENT</th><th>CLIENTS</th><th>STATUT</th><th></th></tr></thead>
                 <tbody>
                   {rows.map((t) => {
@@ -51,15 +51,15 @@ export default function AdminTenants() {
                     const p = PLANS[t.plan];
                     return (
                       <tr key={t.id}>
-                        <td><b>{t.name}</b>{!t.visible && <span className="pill" style={{ marginLeft: 6 }}>Caché</span>}<br /><span className="small muted">{t.city}</span></td>
-                        <td>{(t.lines ?? []).map((l) => <div key={l}>{toMali(l)}</div>)}</td>
-                        <td>{t.manager_name ?? "—"}{t.manager_phone && <><br /><span className="small muted">{showPhone(t.manager_phone)}</span></>}</td>
-                        <td>{p.month == null ? "Entreprise · sur devis" : t.period === "an" ? `${p.label} annuel · ${money(p.month * 10)}/an` : `${p.label} · ${money(p.month)}/mois`}<br />
+                        <td className="full"><b>{t.name}</b>{!t.visible && <span className="pill" style={{ marginLeft: 6 }}>Caché</span>}<br /><span className="small muted">{t.city}</span></td>
+                        <td data-l="LIGNES">{(t.lines ?? []).map((l) => <div key={l}>{toMali(l)}</div>)}</td>
+                        <td data-l="GÉRANT">{t.manager_name ?? "—"}{t.manager_phone && <><br /><span className="small muted">{showPhone(t.manager_phone)}</span></>}</td>
+                        <td data-l="ABONNEMENT">{p.month == null ? "Entreprise · sur devis" : t.period === "an" ? `${p.label} annuel · ${money(p.month * 10)}/an` : `${p.label} · ${money(p.month)}/mois`}<br />
                           {late ? <span className="small" style={{ color: "var(--red)" }}>{days} jour{days > 1 ? "s" : ""} de retard</span>
                             : <span className="small muted">{t.paid_until ? `jusqu'au ${dateFr(t.paid_until)}` : "—"}</span>}</td>
-                        <td style={full ? { color: "var(--red)", fontWeight: 700 } : near ? { color: "var(--amber)", fontWeight: 700 } : undefined}>{t.clients} / {t.client_limit ?? "∞"}</td>
-                        <td>{t.status === "suspendu" ? <span className="pill red">Suspendu</span> : late ? <span className="pill amber">À relancer</span> : <span className="pill green">Actif</span>}</td>
-                        <td><button type="button" className="btn sm ghost" onClick={() => setEdit({ ...t })}>Gérer</button></td>
+                        <td data-l="CLIENTS" style={full ? { color: "var(--red)", fontWeight: 700 } : near ? { color: "var(--amber)", fontWeight: 700 } : undefined}>{t.clients} / {t.client_limit ?? "∞"}</td>
+                        <td data-l="STATUT">{t.status === "suspendu" ? <span className="pill red">Suspendu</span> : late ? <span className="pill amber">À relancer</span> : <span className="pill green">Actif</span>}</td>
+                        <td className="act"><button type="button" className="btn sm ghost" onClick={() => setEdit({ ...t })}>Gérer</button></td>
                       </tr>
                     );
                   })}

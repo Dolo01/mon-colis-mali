@@ -124,20 +124,41 @@ function LogoutButton({ className }: { className?: string }) {
   return <button type="button" className={className} onClick={async () => { await signOut(); go("/connexion"); }}>Se déconnecter</button>;
 }
 
+/** Barre du haut sur téléphone : bouton ☰ à gauche qui fait glisser le menu depuis la gauche. */
+function MobileBar({ brand, logo, onOpen, open }: { brand: string; logo?: string | null; onOpen: () => void; open: boolean }) {
+  return (
+    <div className="mtop">
+      <button type="button" className="burger" onClick={onOpen} aria-expanded={open} aria-label="Ouvrir le menu"><i /><i /><i /></button>
+      <Avatar name={brand} url={logo} />
+      <b>{brand}</b>
+    </div>
+  );
+}
+
+function useDrawer() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", k);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
+  }, [open]);
+  return [open, setOpen] as const;
+}
+
 export function SideShell({ brand, sub, logo, head, nav, children }: {
   brand: string; sub?: string; logo?: string | null; head?: ReactNode; nav: NavItem[]; children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDrawer();
   return (
     <div className="shell">
-      <div className="mtop">
-        <b>{brand}</b>
-        <button type="button" onClick={() => setOpen(true)} aria-expanded={open}>Menu</button>
-      </div>
+      <MobileBar brand={brand} logo={logo} open={open} onOpen={() => setOpen(true)} />
+      <div className={"scrim" + (open ? " open" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
       <nav className={"side" + (open ? " open" : "")} aria-label="Menu">
         <div className="row between" style={{ alignItems: "flex-start" }}>
           {head ?? <div className="brand"><Avatar name={brand} url={logo} /><span><b>{brand}</b>{sub && <span>{sub}</span>}</span></div>}
-          {open && <button type="button" className="btn sm ghost" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button>}
+          <button type="button" className="sclose" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button>
         </div>
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>{n.label}</NavLink>
@@ -149,14 +170,18 @@ export function SideShell({ brand, sub, logo, head, nav, children }: {
   );
 }
 
-/** Style « billet d'avion » : menu en haut, comme un tableau des départs. */
+/** Style « billet d'avion » : menu en haut sur ordinateur, tiroir à gauche sur téléphone. */
 export function TopShell({ brand, logo, nav, children }: { brand: string; logo?: string | null; nav: NavItem[]; children: ReactNode }) {
+  const [open, setOpen] = useDrawer();
   return (
     <div className="tshell">
-      <header className="thead">
-        <span className="tbrand"><Avatar name={brand} url={logo} /><b>{brand}</b></span>
+      <MobileBar brand={brand} logo={logo} open={open} onOpen={() => setOpen(true)} />
+      <div className={"scrim" + (open ? " open" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
+      <header className={"thead" + (open ? " open" : "")}>
+        <span className="tbrand"><Avatar name={brand} url={logo} /><b>{brand}</b>
+          <button type="button" className="sclose" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button></span>
         <nav aria-label="Menu">
-          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.short ?? n.label}</NavLink>)}
+          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>{n.short ?? n.label}</NavLink>)}
         </nav>
         <LogoutButton className="tout" />
       </header>

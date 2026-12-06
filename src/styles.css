@@ -309,3 +309,56 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 [data-style="billet"] .bnav a { font-family: var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 8px 0; }
 .bnav .lb { display: none; }
 [data-style="billet"] .bnav .lb { display: inline; } [data-style="billet"] .bnav .lc { display: none; }
+
+/* ================= Téléphone : menu en tiroir qui sort de la gauche ================= */
+.mtop .burger { width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.12); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer; padding: 0; flex: none; }
+.mtop .burger i { display: block; width: 18px; height: 2px; border-radius: 2px; background: #fff; }
+.mtop .avatar { width: 32px; height: 32px; border-radius: 9px; background: #fff; color: var(--navy-2); font-size: 12px; }
+.mtop b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scrim, .sclose { display: none; }
+@media (max-width: 900px) {
+  .mtop { display: flex; justify-content: flex-start; padding: 10px 14px; gap: 10px; }
+  .shell .side, .tshell .thead {
+    display: flex; position: fixed; top: 0; left: 0; bottom: 0; z-index: 40; width: min(82vw, 300px); height: 100dvh;
+    transform: translateX(-105%); transition: transform .25s ease; overflow-y: auto; box-shadow: 0 0 40px rgba(0,0,0,.35);
+  }
+  .shell .side.open, .tshell .thead.open { transform: translateX(0); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(8,14,40,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .sclose { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; font-size: 16px; cursor: pointer; flex: none; margin-left: auto; }
+  /* menu billet devenu tiroir : liens les uns sous les autres */
+  .tshell .thead { flex-direction: column; align-items: stretch; gap: 8px; padding: 20px 14px; flex-wrap: nowrap; }
+  .tshell .tbrand { padding: 0 6px 12px; }
+  .tshell .thead nav { flex-direction: column; flex: none; gap: 4px; font-size: 13px; }
+  .tshell .thead nav a { padding: 12px; }
+  .tshell .thead .tout { margin-top: auto; text-align: left; padding: 12px; }
+  .tmain { padding: 18px 16px 40px; }
+  .main { padding: 18px 16px 40px; }
+}
+@media (min-width: 901px) { .mtop { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .shell .side, .tshell .thead, .scrim { transition: none; } }
+
+/* Téléphone : tableaux transformés en fiches lisibles */
+@media (max-width: 700px) {
+  .tbl.cards thead { display: none; }
+  .tbl.cards, .tbl.cards tbody, .tbl.cards tr, .tbl.cards td { display: block; width: 100%; }
+  .tbl.cards tr { padding: 12px 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .tbl.cards tr:first-child { border-top: 0; }
+  .tbl.cards td { padding: 0; border: 0; font-size: 14px; }
+  .tbl.cards td[data-l]::before { content: attr(data-l); display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--muted); margin-bottom: 2px; }
+  .tbl.cards td.full { grid-column: 1 / -1; }
+  .tbl.cards td.act { grid-column: 1 / -1; }
+  .tbl.cards td.act .btn { width: 100%; }
+  .stats4 { gap: 10px; }
+  .stat { padding: 14px; }
+  .stat > b { font-size: 22px; }
+  .phead .row .btn { flex: 1; }
+  .mgrid { grid-template-columns: 22px 1fr; }
+  .mgrid > .input, .mgrid > .priceinput { grid-column: 2; width: 100%; }
+  .mgrid > .eyebrow, .mgrid > span:empty { display: none; }
+  .mgrid > input[type="checkbox"] { grid-column: 1; }
+  .mgrid > span:not(.priceinput):not(.eyebrow) { font-weight: 700; }
+  .priceinput { width: 150px; flex: none; }
+  .dboard table { font-size: 13px; }
+}
+.priceinput { flex: none; }
